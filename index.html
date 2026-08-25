@@ -1,0 +1,2384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>EMS SPC RISKS — VIEWER</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+    <link rel="stylesheet" href="index.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@200..1000&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200..900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div id="emsWatermarkLayer" aria-hidden="true"></div>
+
+<header>
+    <!-- Левая часть: логотип -->
+    <div class="header-left">
+        <h1>
+            <span class="logo-bolt" id="easterBolt" title="⚡">
+                <i data-lucide="zap"></i>
+            </span>
+            <span class="logo-text">EMS SPC Risks</span>
+            <span class="header-badge">v4.0</span>
+        </h1>
+        <!-- Выпадающий список сезонов УДАЛЁН -->
+    </div>
+
+    <!-- Правая часть: тема, условия, поиск города -->
+    <span class="header-right">
+        <!-- Переключатель темы -->
+        <span class="theme-switch" id="themeSwitch">
+            <button class="theme-btn active" id="themeLightBtn" title="Светлая тема">
+                <i data-lucide="sun"></i>
+            </button>
+            <button class="theme-btn" id="themeDarkBtn" title="Тёмная тема">
+                <i data-lucide="moon"></i>
+            </button>
+        </span>
+        <button class="header-terms-btn" id="termsBtn" title="Условия использования">
+            <i data-lucide="file-text"></i>
+            <span class="terms-btn-label">Условия</span>
+        </button>
+        <button class="header-terms-btn header-city-button" id="citySearchBtn" title="Поиск города">
+            <i data-lucide="search"></i>
+            <span class="terms-btn-label">Город</span>
+        </button>
+    </span>
+</header>
+
+<div id="map"></div>
+
+<div id="sheetBackdrop"></div>
+
+<aside id="sidebar">
+    <div class="sheet-handle" id="sheetHandle">
+        <span class="sheet-handle-bar"></span>
+    </div>
+
+    <!-- ПРОСМОТР РИСКОВ -->
+    <div class="form-group" data-collapse-key="forecast">
+        <p class="section-title"><i class="asize-icon" data-lucide="route"></i>  Прогноз</p>
+        <div id="dayRolloverTimer" class="day-rollover-card">
+            <svg class="drc-ring" width="44" height="44" viewBox="0 0 44 44">
+                <circle class="drc-ring-bg" cx="22" cy="22" r="18"></circle>
+                <circle id="drcRingFg" class="drc-ring-fg" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="drc-text">
+                <span class="drc-label">До смены дня · 00:00 МСК</span>
+                <span class="drc-time" id="dayRolloverTimeText">--:--:--</span>
+            </div>
+        </div>
+
+        <div class="day-btn-group" id="dayTabs">
+            <button class="day-card active day-tab-btn" data-day="1">
+                <span class="day-card-label">Сегодня</span>
+                <span class="day-card-date" id="dayDate1"></span>
+            </button>
+            <button class="day-card day-tab-btn" data-day="2">
+                <span class="day-card-label">Завтра</span>
+                <span class="day-card-date" id="dayDate2"></span>
+            </button>
+            <button class="day-card day-tab-btn" data-day="3">
+                <span class="day-card-label">Послезавтра</span>
+                <span class="day-card-date" id="dayDate3"></span>
+            </button>
+        </div>
+
+        <div id="syncStatus" class="model-info" style="margin-top:4px;"></div>
+        <div id="presenceStatus" class="model-info" style="margin-top:4px;"></div>
+        <button id="refreshRisksBtn" class="btn btn-amber" style="margin-top:6px;">Обновить</button>
+    </div>
+
+    <!-- РИСКИ -->
+    <div class="form-group" style="flex-grow:1;" data-collapse-key="active-risks">
+        <p class="section-title"><i class="asize-icon" data-lucide="radio"></i>  Активные риски</p>
+        <div id="riskList" class="risk-list">
+            <div id="emptyListText">Нет рисков для этого дня...</div>
+        </div>
+        <!-- <button id="clearAllBtn" class="btn btn-red" style="margin-top:8px;">🗑️ Удалить все у всех</button> -->
+
+
+    </div>
+
+
+    <!-- КАРТА -->
+    <div class="form-group" data-collapse-key="map-controls">
+        <p class="section-title">Карта</p>
+        <div class="toggle-row">
+            <label class="toggle-switch">
+                <span class="toggle-label">Границы областей РФ</span>
+                <input type="checkbox" id="regionsToggle" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+        <div class="toggle-row">
+            <label class="toggle-switch">
+                <span class="toggle-label">Границы областей РБ</span>
+                <input type="checkbox" id="regionsToggleBY" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+        <div class="toggle-row">
+            <label class="toggle-switch">
+                <span class="toggle-label">Границы областей Украины</span>
+                <input type="checkbox" id="regionsToggleUA" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <!-- АРХИВ -->
+    <div class="form-group" data-collapse-key="archive">
+        <p class="section-title">Архив</p>
+        <div class="archive-calendar" id="archiveCalendar">
+            <div class="archive-cal-header">
+                <button class="archive-cal-nav" id="archiveCalPrev" type="button">‹</button>
+                <span class="archive-cal-title" id="archiveCalTitle">—</span>
+                <button class="archive-cal-nav" id="archiveCalNext" type="button">›</button>
+            </div>
+            <div class="archive-cal-weekdays">
+                <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+            </div>
+            <div class="archive-cal-grid" id="archiveCalGrid"></div><div class="archive-cal-legend">
+                <span><i style="background:rgb(2,132,199)"></i>гроза</span>
+                <span><i style="background:rgb(0,180,0)"></i>низкий</span>
+                <span><i style="background:rgb(202,138,4)"></i>умеренный</span>
+                <span><i style="background:rgb(234,88,12)"></i>повышенный</span>
+                <span><i style="background:rgb(220,38,38)"></i>высокий</span>
+            </div>
+        </div>
+        <div id="archivePanel" style="display:none; margin-top:8px;">
+            <div id="archiveDateHeading"></div>
+            <div id="archiveViewBanner"><span>На карте показан архив этого дня</span></div>
+            <div id="archiveList" class="risk-list"></div>
+        </div>
+    </div>
+</aside>
+
+<!-- Кнопка переключения боковой панели для десктопа -->
+<button id="sidebarToggleBtn" title="Скрыть/показать панель">
+    <i data-lucide="menu"></i>
+</button>
+
+<!-- кнопка открытия панели (только мобильные) -->
+<button id="panelToggle">Меню</span></button>
+
+<div id="riskLegend">
+    <!-- НОВЫЙ ПЕРЕКЛЮЧАТЕЛЬ СЕЗОНА НАД ЛЕГЕНДОЙ -->
+    <div class="season-toggle" id="legendSeasonToggle">
+        <button class="season-btn active" data-season="summer" title="Конвективные риски">
+            <i data-lucide="cloud-lightning"></i>
+            <span>Конвективные</span>
+        </button>
+        <button class="season-btn" data-season="winter" title="Снежные риски">
+            <i data-lucide="cloud-snow"></i>
+            <span>Снежные</span>
+        </button>
+    </div>
+
+    <!-- ЗАГОЛОВОК ЛЕГЕНДЫ (только один раз) -->
+    <div class="leg-header">
+        <span class="leg-title">Уровни рисков</span>
+        <button class="leg-close" id="legCloseBtn" title="Свернуть">✕</button>
+    </div>
+
+    <!-- ЛЕТНЯЯ ЛЕГЕНДА -->
+    <div id="legendSummer" style="display:block;">
+        <!-- 0 — Грозовая активность -->
+        <div class="leg-item leg-item-clickable" data-risk-level="0">
+            <div class="leg-swatch" style="background:rgb(0,190,255);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Грозовая активность</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="0">
+            Слабые короткоживущие ячейки, почти не несущие угроз. Шквалы &lt;15 м/с, град до 1–2 см.
+        </div>
+
+        <!-- 1 — Низкий риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="1">
+            <div class="leg-swatch" style="background:rgb(0,243,0);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Низкий риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="1">
+            Слабые/умеренные короткоживущие ячейки. Шквалы 15–20 м/с, град до 2 см.
+        </div>
+
+        <!-- 2 — Умеренный риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="2">
+            <div class="leg-swatch" style="background:rgb(243,243,0);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Умеренный риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="2">
+            Умеренные и сильные грозы. Шквалы 20–25 м/с, град 2–4 см.
+        </div>
+
+        <!-- 3 — Повышенный риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="3">
+            <div class="leg-swatch" style="background:rgb(243,121,0);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Повышенный риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="3">
+            Сильные долгоживущие грозы. Шквалы 25–30 м/с, град 4–6 см.
+        </div>
+
+        <!-- 4 — Высокий риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="4">
+            <div class="leg-swatch" style="background:rgb(243,0,0);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Высокий риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="4">
+            Крайне сильные, очень долгоживущие грозы. Шквалы &gt;30 м/с, град &gt;6 см.
+        </div>
+
+    </div>
+    <!-- ЗИМНЯЯ ЛЕГЕНДА -->
+    <div id="legendWinter" style="display:none;">
+        <!-- 1 — Слабый риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="1">
+            <div class="leg-swatch" style="background:rgb(0,230,255);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Слабый риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="1"></div>
+
+        <!-- 2 — Умеренный риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="2">
+            <div class="leg-swatch" style="background:rgb(0,120,255);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Умеренный риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="2"></div>
+
+        <!-- 3 — Повышенный риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="3">
+            <div class="leg-swatch" style="background:rgb(80,0,220);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Повышенный риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="3"></div>
+
+        <!-- 4 — Высокий риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="4">
+            <div class="leg-swatch" style="background:rgb(160,0,220);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Высокий риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="4"></div>
+
+        <!-- 5 — Экстремальный риск -->
+        <div class="leg-item leg-item-clickable" data-risk-level="5">
+            <div class="leg-swatch" style="background:rgb(230,0,200);"></div>
+            <div class="leg-text">
+                <span class="leg-sub">Экстремальный риск</span>
+            </div>
+            <span class="leg-chevron">›</span>
+        </div>
+        <div class="leg-detail" data-risk-detail="5"></div>
+
+
+    </div>
+</div>
+
+    <div class="leg-header">
+        <span class="leg-title">Уровни риска</span>
+        <button class="leg-close" id="legCloseBtn" title="Свернуть">✕</button>
+    </div>
+
+    <!-- ЛЕТНЯЯ ЛЕГЕНДА -->
+    <div id="legendSummer" style="display:block;">
+    <div class="leg-item leg-item-clickable" data-risk-level="0">
+        <div class="leg-swatch" style="background:rgb(0,190,255);"></div>
+        <div class="leg-text">
+            <div class="leg-sub">Грозовая активность</div>
+        </div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="0"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="1">
+        <div class="leg-swatch" style="background:rgb(0,243,0);"></div>
+        <div class="leg-text">
+            <div class="leg-sub">Низкий риск</div>
+        </div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="1"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="2">
+        <div class="leg-swatch" style="background:rgb(243,243,0);"></div>
+        <div class="leg-text">
+            <div class="leg-sub">Умеренный риск</div>
+        </div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="2"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="3">
+        <div class="leg-swatch" style="background:rgb(243,121,0);"></div>
+        <div class="leg-text">
+            <div class="leg-sub">Повышенный риск</div>
+        </div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="3"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="4">
+        <div class="leg-swatch" style="background:rgb(243,0,0);"></div>
+        <div class="leg-text">
+            <div class="leg-sub">Высокий риск</div>
+        </div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="4"></div>
+    </div><!-- /legendSummer -->
+
+    <!-- ЗИМНЯЯ ЛЕГЕНДА -->
+    <div id="legendWinter" style="display:none;">
+    <div class="leg-item leg-item-clickable" data-risk-level="1">
+        <div class="leg-swatch" style="background:rgb(0,230,255);"></div>
+        <div class="leg-text"><div class="leg-code">1</div><div class="leg-sub">Слабый риск</div></div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="1"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="2">
+        <div class="leg-swatch" style="background:rgb(0,120,255);"></div>
+        <div class="leg-text"><div class="leg-code">2</div><div class="leg-sub">Умеренный риск</div></div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="2"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="3">
+        <div class="leg-swatch" style="background:rgb(80,0,220);"></div>
+        <div class="leg-text"><div class="leg-code">3</div><div class="leg-sub">Повышенный риск</div></div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="3"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="4">
+        <div class="leg-swatch" style="background:rgb(160,0,220);"></div>
+        <div class="leg-text"><div class="leg-code">4</div><div class="leg-sub">Высокий риск</div></div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="4"></div>
+    <div class="leg-item leg-item-clickable" data-risk-level="5">
+        <div class="leg-swatch" style="background:rgb(230,0,200);"></div>
+        <div class="leg-text"><div class="leg-code">5</div><div class="leg-sub">Экстремальный риск</div></div>
+        <div class="leg-chevron">›</div>
+    </div>
+    <div class="leg-detail" data-risk-detail="5"></div>
+    <div style="border-top:1px solid #334155; margin:10px 0 7px; padding-top:8px;">
+        <span class="leg-title" style="display:block; margin-bottom:7px;">Зимние трапеции</span>
+    </div>
+    <div class="leg-item">
+        <div style="width:6px;height:32px;flex-shrink:0;border-radius:3px;overflow:hidden;">
+            <svg width="6" height="32" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern id="leg-pat-IV" patternUnits="userSpaceOnUse" width="14" height="14">
+                    <rect width="14" height="14" fill="rgb(0,200,255)"/>
+                    <line x1="0" y1="7" x2="14" y2="7" stroke="white" stroke-width="3"/>
+                </pattern></defs>
+                <rect width="6" height="32" fill="url(#leg-pat-IV)"/>
+            </svg>
+        </div>
+        <div class="leg-text"><div class="leg-code">IV</div><div class="leg-sub">Мокрый снег</div></div>
+    </div>
+    <div class="leg-item">
+        <div style="width:6px;height:32px;flex-shrink:0;border-radius:3px;overflow:hidden;">
+            <svg width="6" height="32" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern id="leg-pat-V" patternUnits="userSpaceOnUse" width="14" height="14">
+                    <rect width="14" height="14" fill="rgb(80,0,220)"/>
+                    <line x1="0" y1="0" x2="14" y2="14" stroke="white" stroke-width="2.5"/>
+                    <line x1="14" y1="0" x2="0" y2="14" stroke="white" stroke-width="2.5"/>
+                </pattern></defs>
+                <rect width="6" height="32" fill="url(#leg-pat-V)"/>
+            </svg>
+        </div>
+        <div class="leg-text"><div class="leg-code">V</div><div class="leg-sub">Шквал ≥20 м/с<br>Видимость ≤1000 м</div></div>
+    </div>
+    <div class="leg-item">
+        <div style="width:6px;height:32px;flex-shrink:0;border-radius:3px;overflow:hidden;">
+            <svg width="6" height="32" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern id="leg-pat-VI" patternUnits="userSpaceOnUse" width="10" height="10">
+                    <rect width="10" height="10" fill="rgb(0,255,200)"/>
+                    <circle cx="5" cy="5" r="2.2" fill="white"/>
+                </pattern></defs>
+                <rect width="6" height="32" fill="url(#leg-pat-VI)"/>
+            </svg>
+        </div>
+        <div class="leg-text"><div class="leg-code">VI</div><div class="leg-sub">Ледяной дождь</div></div>
+    </div>
+    </div><!-- /legendWinter -->
+
+<div id="citySearchBox" class="city-search-input">
+    <input type="text" id="citySearchInput" placeholder="Введите город..." autocomplete="off">
+    <div id="citySearchResults"></div>
+    <div class="city-search-status" id="citySearchStatus"></div>
+</div>
+</div>
+<button id="legendToggleBtn">▲ Легенда</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+//  КОНФИГ ЦВЕТОВ
+// ═══════════════════════════════════════════════
+// ─── СЕЗОННЫЕ ЦВЕТА ───────────────────────────────────────
+const SUMMER_COLORS = {
+    0: 'rgb(0,190,255)', // голубой — грозовая активность
+    1: 'rgb(0,243,0)',   // зелёный — низкий риск
+    2: 'rgb(255,214,0)', // жёлтый — умеренный риск
+    3: 'rgb(243,121,0)', // оранжевый — повышенный риск
+    4: 'rgb(243,0,0)',   // красный — высокий риск
+    STORM:   'rgb(243,243,0)',
+    TORNADO: 'rgb(243,0,0)',
+    VIII: 'rgb(243,121,0)',
+    IX:   'rgb(243,0,0)'
+};
+const WINTER_COLORS = {
+    1: 'rgb(0,230,255)',
+    2: 'rgb(0,120,255)',
+    3: 'rgb(80,0,220)',
+    4: 'rgb(160,0,220)',
+    5: 'rgb(230,0,200)',
+    IV:  'rgb(0,200,255)',
+    V:   'rgb(80,0,220)',
+    VI:  'rgb(0,255,200)',
+    STORM:   'rgb(243,243,0)',
+    TORNADO: 'rgb(243,0,0)',
+    VIII: 'rgb(243,121,0)',
+    IX:   'rgb(243,0,0)'
+};
+
+// Тип рисков по умолчанию — конвективный (летний): риски видны сразу
+// при заходе на страницу, без необходимости вручную выбирать сезон.
+let currentSeason = 'summer'; // 'summer' | 'winter'
+let riskColors = { ...SUMMER_COLORS };
+
+// Определяет, относится ли риск к текущему выбранному типу (сезону).
+// Трапеции однозначно относятся к своему типу по уровню (IV/V/VI — зимние,
+// VIII/IX/STORM/TORNADO — конвективные). Остальные риски (полигоны с
+// уровнем 1-5, линии фронтов) помечаются полем meta.season при отправке из
+// редактора; если это старый риск без такой метки — считаем его конвективным.
+function matchesSeason(risk, season) {
+    const meta = risk.meta || {};
+    const level = meta.level;
+    if (['IV', 'V', 'VI'].includes(level)) return season === 'winter';
+    if (['VIII', 'IX', 'STORM', 'TORNADO'].includes(level)) return season === 'summer';
+    const riskSeason = meta.season || 'summer';
+    return riskSeason === season;
+}
+
+// Текст-подсказка по клику на уровень риска в легенде — конвективный (лето) и снежный (зима).
+const riskLevelInfoText = {
+    summer: {
+        '0': '🔵 0 уровень (Грозовая активность): слабые короткоживущие ячейки, почти не несущие угроз. Шквалы <15 м/с, град до 1–2 см.',
+        '1': '🟢 1 уровень (Низкий риск): слабые/умеренные короткоживущие ячейки. Шквалы 15–20 м/с, град до 2 см.',
+        '2': '🟡 2 уровень (Умеренный риск): умеренные и сильные грозы. Шквалы 20–25 м/с, град 2–4 см.',
+        '3': '🟠 3 уровень (Повышенный риск): сильные долгоживущие грозы. Шквалы 25–30 м/с, град 4–6 см.',
+        '4': '🔴 4 уровень (Высокий риск): чрезвычайно сильные и долгоживущие грозы. Шквалы >30 м/с, град >6 см.'
+    },
+    winter: {
+        '1': '🟢 1 уровень (MHI 4-6/10) (Слабый риск): Снегопад 7-12 см за 24 часа, и/или ветер до 15 м/с.',
+        '2': '🟡 2 уровень (MHI 5-7/10) (Умеренный риск): Снегопад 13-19 см за 24 часа, и/или ветер до 20 м/с.',
+        '3': '🟠 3 уровень (MHI 6-8/10) (Повышенный риск): Снегопад 20-30 см за 24 часа, и/или ветер до 25 м/с.',
+        '4': '🔴 4 уровень (MHI = 7-9/10) (Высокий риск): Снегопад 31-50 см за 24 часа, и/или ветер до 30 м/с.',
+        '5': '🟣 5 уровень (MHI = 8-10/10) (Экстремальный риск): Снегопад 51+ см за 24 часа, и/или ветер 31+ м/с.'
+    }
+};
+
+// ... (всё что выше, включая конфиг цветов и riskLevelInfoText, остаётся без изменений)
+
+// Обработчики для переключателя над легендой
+document.querySelectorAll('#legendSeasonToggle .season-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        const season = this.dataset.season;
+        setSeason(season);
+    });
+});
+
+
+
+// Внутри функции setSeason, после существующего кода:
+function setSeason(s) {
+    currentSeason = s;
+    riskColors = s === 'winter' ? { ...WINTER_COLORS } : { ...SUMMER_COLORS };
+
+    // Обновляем новые кнопки над легендой
+    document.querySelectorAll('#legendSeasonToggle .season-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.season === s);
+    });
+
+    // Переключаем легенды (уже есть)
+    document.getElementById('legendSummer').style.display = s === 'summer' ? '' : 'none';
+    document.getElementById('legendWinter').style.display = s === 'winter' ? '' : 'none';
+
+    // ... остальной код (обновление иконки в шапке, подписи архива, перерисовка рисков)
+}
+
+// ═══════════════════════════════════════════════
+//  КАРТА
+// ═══════════════════════════════════════════════
+const map = L.map('map', {
+    preferCanvas: true,
+    zoomControl: false
+}).setView([62.0, 94.0], 4);
+
+// Как и в редакторе: на десктопе сайдбар постоянно перекрывает top-left угол карты,
+// поэтому зум-контрол там невидим/недоступен. На мобиле сайдбар — нижний лист, левый
+// верхний угол свободен, оставляем как было.
+const isDesktopLayout = window.innerWidth > 700;
+L.control.zoom({ position: isDesktopLayout ? 'topright' : 'topleft' }).addTo(map);
+
+const tileUrls = {
+    dark:  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    light: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+};
+let tileLayer = L.tileLayer(tileUrls.dark, {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a> | EMS SPC',
+    subdomains: 'abcd',
+    maxZoom: 20
+}).addTo(map);
+
+// ═══════════════════════════════════════════════
+//  ТЕМА (тёмная / светлая)
+// ═══════════════════════════════════════════════
+const themeDarkBtn  = document.getElementById('themeDarkBtn');
+const themeLightBtn = document.getElementById('themeLightBtn');
+
+// Список CSS-переменных, которые вы редактируете в теме
+// Замените const THEME_VARS = ... на:
+window.THEME_VARS = window.THEME_VARS || ['--bg', '--bg-panel', '--bg-input', '--border', '--text', '--text-muted', '--accent'];
+function setTheme(theme, syncUiTheme) {
+    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+    themeDarkBtn.classList.toggle('active',  theme !== 'light');
+    themeLightBtn.classList.toggle('active', theme === 'light');
+
+    const newUrl = theme === 'light' ? tileUrls.light : tileUrls.dark;
+    const newAttr = theme === 'light'
+        ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | EMS SPC'
+        : '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/">CARTO</a> | EMS SPC';
+
+    map.removeLayer(tileLayer);
+    tileLayer = L.tileLayer(newUrl, {
+        attribution: newAttr,
+        subdomains: 'abcd',
+        maxZoom: 20
+    }).addTo(map);
+    tileLayer.bringToBack();
+
+    try { localStorage.setItem('ems-theme', theme); } catch (e) {}
+
+    // Синхронизируем инпуты редактора с CSS-переменными
+    if (syncUiTheme) {
+        // 1. Очищаем ранее записанные через JS custom-стили в inline
+        THEME_VARS.forEach(varName => {
+            document.documentElement.style.removeProperty(varName);
+        });
+        try { localStorage.removeItem('ems-custom-theme'); } catch (e) {}
+
+        // 2. Считываем значения напрямую из CSS rules
+        const computedStyles = getComputedStyle(document.documentElement);
+
+        // 3. Обновляем инпуты в редакторе темы (🎨) актуальными CSS-значениями
+        THEME_VARS.forEach(varName => {
+            const inputId = 'tedit_' + varName.replace(/^--|[-]/g, '_');
+            const el = document.getElementById(inputId);
+            if (el) {
+                // Berem color iz CSS
+                const val = computedStyles.getPropertyValue(varName).trim();
+                el.value = val;
+            }
+        });
+    }
+}
+
+themeDarkBtn.addEventListener('click',  () => setTheme('dark', true));
+themeLightBtn.addEventListener('click', () => setTheme('light', true));
+
+(function initTheme() {
+    let saved = 'dark';
+    try { saved = localStorage.getItem('ems-theme') || 'dark'; } catch (e) {}
+    setTheme(saved, false);
+})();
+
+
+// ═══════════════════════════════════════════════
+//  РЕГИОНЫ РФ
+// ═══════════════════════════════════════════════
+function loadRegionLayer(urls, idx = 0) {
+    return fetch(urls[idx])
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(data => {
+            if (!data || !data.features) throw new Error('Пустой/некорректный geojson');
+            return data;
+        })
+        .catch(e => {
+            if (idx + 1 < urls.length) return loadRegionLayer(urls, idx + 1);
+            throw e;
+        });
+}
+
+// Регионы вроде Чукотки физически пересекают антимеридиан (180°/-180° долготы).
+// Часто такие регионы уже разбиты в geojson на несколько отдельных кусочков полигона
+// (часть — у +180°, часть — у -180°), и каждый кусочек по отдельности «нормальный» —
+// поэтому проверка внутри одного кольца ничего не находит. Проверяем объект целиком:
+// если разброс долгот по всем его кусочкам вместе больше 180°, сдвигаем отрицательные
+// долготы всего объекта на +360° (физическая позиция не меняется — 181° = -179°).
+// Подробный комментарий с примером — см. index.html.
+function fixAntimeridianCoords(geojson) {
+    (geojson.features || []).forEach(f => {
+        if (!f.geometry) return;
+        const geom = f.geometry;
+        let polys;
+        if (geom.type === 'Polygon') polys = [geom.coordinates];
+        else if (geom.type === 'MultiPolygon') polys = geom.coordinates;
+        else return;
+
+        let minLon = Infinity, maxLon = -Infinity;
+        polys.forEach(rings => rings.forEach(ring => ring.forEach(p => {
+            if (p[0] < minLon) minLon = p[0];
+            if (p[0] > maxLon) maxLon = p[0];
+        })));
+
+        if (maxLon - minLon > 180) {
+            polys.forEach(rings => rings.forEach(ring => {
+                for (let i = 0; i < ring.length; i++) {
+                    if (ring[i][0] < 0) ring[i] = [ring[i][0] + 360, ring[i][1]];
+                }
+            }));
+        }
+    });
+    return geojson;
+}
+
+let regionsLayer = null;
+loadRegionLayer([
+    'assets/geo/rus-regions.geojson'
+]).then(data => {
+        const fixed = fixAntimeridianCoords(data);
+        countryGeoData.RF = fixed;
+        recomputeAllRiskCountries();
+        regionsLayer = L.geoJSON(fixed, {
+            style: { color:'#475569', weight:1.2, fillOpacity:0 },
+            interactive: false,
+            smoothFactor: 2,
+            renderer: L.canvas()
+        }).addTo(map);
+    }).catch(e => console.warn('Регионы РФ не загружены:', e));
+
+document.getElementById('regionsToggle').addEventListener('change', e => {
+    if (!regionsLayer) return;
+    e.target.checked ? map.addLayer(regionsLayer) : map.removeLayer(regionsLayer);
+});
+
+// ═══════════════════════════════════════════════
+//  РЕГИОНЫ РБ (Беларусь)
+// ═══════════════════════════════════════════════
+let regionsLayerBY = null;
+loadRegionLayer([
+    'assets/geo/blr-regions.geojson'
+]).then(data => {
+        const fixed = fixAntimeridianCoords(data);
+        countryGeoData.BY = fixed;
+        recomputeAllRiskCountries();
+        regionsLayerBY = L.geoJSON(fixed, {
+            style: { color:'#475569', weight:1.2, fillOpacity:0 },
+            interactive: false,
+            smoothFactor: 2,
+            renderer: L.canvas()
+        }).addTo(map);
+    }).catch(e => console.warn('Регионы РБ не загружены:', e));
+
+document.getElementById('regionsToggleBY').addEventListener('change', e => {
+    if (!regionsLayerBY) return;
+    e.target.checked ? map.addLayer(regionsLayerBY) : map.removeLayer(regionsLayerBY);
+});
+
+// ═══════════════════════════════════════════════
+//  РЕГИОНЫ УКРАИНЫ
+// ═══════════════════════════════════════════════
+let regionsLayerUA = null;
+loadRegionLayer([
+    'assets/geo/ukr-regions.geojson'
+]).then(data => {
+        const fixed = fixAntimeridianCoords(data);
+        countryGeoData.UA = fixed;
+        recomputeAllRiskCountries();
+        regionsLayerUA = L.geoJSON(fixed, {
+            style: { color:'#475569', weight:1.2, fillOpacity:0 },
+            interactive: false,
+            smoothFactor: 2,
+            renderer: L.canvas()
+        }).addTo(map);
+    }).catch(e => console.warn('Регионы Украины не загружены:', e));
+
+document.getElementById('regionsToggleUA').addEventListener('change', e => {
+    if (!regionsLayerUA) return;
+    e.target.checked ? map.addLayer(regionsLayerUA) : map.removeLayer(regionsLayerUA);
+});
+
+// ═══════════════════════════════════════════════
+//  ПОЛУЧЕНИЕ РИСКОВ С САЙТА РЕДАКТИРОВАНИЯ
+//  Источник данных — общий backend API (/api/risks),
+//  работает между любыми устройствами и людьми.
+//  Чтение — без пароля, удаление риска — требует пароль редактора.
+// ═══════════════════════════════════════════════
+const API_URL = '/api/risks';
+const ARCHIVE_URL = '/api/archive';
+const PRESENCE_URL = '/api/presence';
+const EDIT_PASSWORD_KEY = 'ems-edit-password';
+const drawnItems = new L.FeatureGroup().addTo(map);
+const renderedLayers = {}; // id -> { layer, doubleLineLayer, hatchOverlayLayers }
+
+// ═══════════════════════════════════════════════
+//  Определение страны риска (РФ / РБ / Украина) по геометрии.
+//  UI-фильтр убран, но эти вспомогательные функции используются
+//  при отрисовке рисков, поэтому оставлены как есть.
+// ═══════════════════════════════════════════════
+const countryGeoData = { RF: null, BY: null, UA: null }; // сюда попадают уже «починенные» geojson границ
+const countryVisible = { RF: true, BY: true, UA: true };
+
+function pointInRing(pt, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const intersect = ((yi > pt[1]) !== (yj > pt[1])) &&
+            (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi);
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+function pointInPolygonCoords(pt, polyCoords) {
+    if (!polyCoords[0] || !pointInRing(pt, polyCoords[0])) return false;
+    for (let h = 1; h < polyCoords.length; h++) {
+        if (pointInRing(pt, polyCoords[h])) return false; // попал в «дырку» — не считается
+    }
+    return true;
+}
+// Долготы некоторых регионов (например, Чукотка) в geojson сдвинуты за +180°,
+// чтобы не рваться об антимеридиан (см. fixAntimeridianCoords). Проверяем это
+// для каждого конкретного кольца и при необходимости сдвигаем тестовую точку.
+function pointInGeometry(pt, geometry) {
+    if (!geometry) return false;
+    const testPolys = geometry.type === 'Polygon' ? [geometry.coordinates]
+        : geometry.type === 'MultiPolygon' ? geometry.coordinates
+        : null;
+    if (!testPolys) return false;
+    return testPolys.some(polyCoords => {
+        const ring = polyCoords[0];
+        if (!ring) return false;
+        let maxLon = -Infinity;
+        ring.forEach(p => { if (p[0] > maxLon) maxLon = p[0]; });
+        const testPt = (maxLon > 180 && pt[0] < 0) ? [pt[0] + 360, pt[1]] : pt;
+        return pointInPolygonCoords(testPt, polyCoords);
+    });
+}
+function pointInFeatureCollection(pt, fc) {
+    if (!fc) return false;
+    const features = fc.features || (fc.type === 'Feature' ? [fc] : []);
+    return features.some(f => pointInGeometry(pt, f.geometry));
+}
+// Достаём все вершины геометрии риска (полигон/трапеция/линия/точка) в плоский список [lng,lat].
+// Если хотя бы одна вершина риска попадает в границы страны — считаем, что риск её затрагивает.
+function extractVertices(geometry) {
+    const pts = [];
+    if (!geometry) return pts;
+    const depthByType = { Point: 0, LineString: 1, Polygon: 2, MultiPoint: 1, MultiLineString: 2, MultiPolygon: 3 };
+    const d = depthByType[geometry.type];
+    if (d === undefined) return pts;
+    if (d === 0) { pts.push(geometry.coordinates); return pts; }
+    (function walk(coords, depth) {
+        if (depth === 0) { pts.push(coords); return; }
+        coords.forEach(c => walk(c, depth - 1));
+    })(geometry.coordinates, d);
+    return pts;
+}
+function computeRiskCountries(geoFeature) {
+    const geometry = geoFeature && geoFeature.geometry;
+    if (!geometry) return [];
+    const verts = extractVertices(geometry);
+    const countries = [];
+    if (countryGeoData.RF && verts.some(p => pointInFeatureCollection(p, countryGeoData.RF))) countries.push('RF');
+    if (countryGeoData.BY && verts.some(p => pointInFeatureCollection(p, countryGeoData.BY))) countries.push('BY');
+    if (countryGeoData.UA && verts.some(p => pointInFeatureCollection(p, countryGeoData.UA))) countries.push('UA');
+    return countries;
+}
+
+function hideRiskLayerInstant(rec) {
+    rec.layer.eachLayer ? rec.layer.eachLayer(l => map.hasLayer(l) && drawnItems.removeLayer(l)) : (map.hasLayer(rec.layer) && drawnItems.removeLayer(rec.layer));
+    if (rec.doubleLineLayer && map.hasLayer(rec.doubleLineLayer)) drawnItems.removeLayer(rec.doubleLineLayer);
+    if (rec.hatchOverlayLayers) rec.hatchOverlayLayers.forEach(ol => { try { map.removeLayer(ol); } catch(e){} });
+}
+function showRiskLayerInstant(rec) {
+    drawnItems.addLayer(rec.layer);
+    if (rec.doubleLineLayer) drawnItems.addLayer(rec.doubleLineLayer);
+    if (hatchesVisible && rec.hatchOverlayLayers) rec.hatchOverlayLayers.forEach(ol => map.addLayer(ol));
+}
+// Применяет итоговую видимость риска: скрыт, если его лично спрятали (глаз)
+// ИЛИ если он относится к стране, для которой сняли галочку в хотбаре.
+function applyCountryVisibility(id) {
+    const rec = renderedLayers[id];
+    if (!rec) return;
+    const countries = rec.countries || [];
+    rec.countryHidden = countries.some(c => !countryVisible[c]);
+    if (rec.countryHidden || rec.userHidden) hideRiskLayerInstant(rec);
+    else showRiskLayerInstant(rec);
+}
+function recomputeAllRiskCountries() {
+    Object.keys(renderedLayers).forEach(id => {
+        const rec = renderedLayers[id];
+        if (!rec.geo) return;
+        rec.countries = computeRiskCountries(rec.geo);
+        applyCountryVisibility(id);
+    });
+}
+function onCountryToggleChange(code, checked) {
+    countryVisible[code] = checked;
+    Object.keys(renderedLayers).forEach(id => applyCountryVisibility(id));
+}
+// SVG renderer нужен для паттернов штриховок (как в редакторе)
+const svgRenderer = L.svg().addTo(map);
+// Отдельная «пена» (Leaflet pane) под КАЖДЫЙ уровень риска — гарантирует,
+// что при пересечении зон более опасный уровень рисуется поверх менее
+// опасного (а не в случайном порядке появления на карте). Вместе с почти
+// непрозрачной заливкой (см. renderSharedRisk ниже) это убирает мутный
+// «переливающийся» цвет на стыке разных уровней риска.
+const riskLevelRenderers = {};
+function getRiskLevelRenderer(level) {
+    const n = parseFloat(level);
+    const key = Number.isFinite(n) ? 'riskPane_' + n : 'riskPane_top';
+    if (!riskLevelRenderers[key]) {
+        map.createPane(key);
+        map.getPane(key).style.zIndex = Number.isFinite(n) ? (410 + Math.round(n * 2)) : 430;
+        riskLevelRenderers[key] = L.svg({ pane: key }).addTo(map);
+    }
+    return riskLevelRenderers[key];
+}
+(function injectHatchPatterns() {
+    const svgEl = svgRenderer._container;
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    defs.innerHTML = `
+        <!-- I: точки — риск града ≥ 2 см -->
+        <pattern id="hatch-I" patternUnits="userSpaceOnUse" width="12" height="12">
+            <circle cx="6" cy="6" r="2.2" fill="black" fill-opacity="0.55"/>
+        </pattern>
+        <!-- II: диагональные линии — риск шквалов ≥ 20 м/с -->
+        <pattern id="hatch-II" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="10" stroke="black" stroke-opacity="0.55" stroke-width="3"/>
+        </pattern>
+        <!-- III: ромбовая сетка — риск торнадо F0+ -->
+        <pattern id="hatch-III" patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="16" stroke="black" stroke-opacity="0.55" stroke-width="2.5"/>
+            <line x1="0" y1="0" x2="16" y2="0" stroke="black" stroke-opacity="0.55" stroke-width="2.5"/>
+        </pattern>
+
+        <!-- ЗИМНИЕ ТРАПЕЦИИ -->
+        <pattern id="pat-IV" patternUnits="userSpaceOnUse" width="14" height="14">
+            <rect width="14" height="14" fill="rgb(0,200,255)"/>
+            <line x1="0" y1="7" x2="14" y2="7" stroke="white" stroke-width="3"/>
+        </pattern>
+        <pattern id="pat-V" patternUnits="userSpaceOnUse" width="14" height="14">
+            <rect width="14" height="14" fill="rgb(80,0,220)"/>
+            <line x1="0" y1="0" x2="14" y2="14" stroke="white" stroke-width="2.5"/>
+            <line x1="14" y1="0" x2="0" y2="14" stroke="white" stroke-width="2.5"/>
+        </pattern>
+        <pattern id="pat-VI" patternUnits="userSpaceOnUse" width="10" height="10">
+            <rect width="10" height="10" fill="rgb(0,255,200)"/>
+            <circle cx="5" cy="5" r="2.2" fill="white"/>
+        </pattern>
+        <!-- ЛЕТНИЕ ТРАПЕЦИИ (VIII/IX) -->
+        <pattern id="pat-VIII" patternUnits="userSpaceOnUse" width="10" height="10">
+            <rect width="10" height="10" fill="rgb(243,121,0)"/>
+            <circle cx="5" cy="5" r="2.5" fill="black"/>
+        </pattern>
+        <pattern id="pat-IX" patternUnits="userSpaceOnUse" width="26" height="26">
+            <rect width="26" height="26" fill="rgb(243,0,0)"/>
+            <line x1="0" y1="0" x2="0" y2="26" stroke="black" stroke-width="5"/>
+            <line x1="0" y1="0" x2="26" y2="0" stroke="black" stroke-width="5"/>
+        </pattern>
+    `;
+    svgEl.insertBefore(defs, svgEl.firstChild);
+})();
+
+function getEditPassword() {
+    try { return sessionStorage.getItem(EDIT_PASSWORD_KEY) || ''; } catch (e) { return ''; }
+}
+function setEditPassword(pw) {
+    try { sessionStorage.setItem(EDIT_PASSWORD_KEY, pw); } catch (e) {}
+}
+
+// HTML-модалка вместо window.prompt() — её нельзя случайно заблокировать
+// настройками браузера, и выглядит она аккуратнее системного диалога.
+function askPasswordModal(message) {
+    return new Promise(resolve => {
+        const overlay = document.createElement('div');
+        overlay.className = 'pw-modal-overlay';
+        overlay.innerHTML = `
+            <div class="pw-modal">
+                <div class="pw-modal-title">🔒 Пароль редактора</div>
+                <div class="pw-modal-msg">${message}</div>
+                <input type="password" class="pw-modal-input" autocomplete="off" placeholder="Пароль">
+                <div class="pw-modal-actions">
+                    <button class="pw-modal-cancel">Отмена</button>
+                    <button class="pw-modal-ok">Войти</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        const input = overlay.querySelector('.pw-modal-input');
+        input.focus();
+
+        function close(value) {
+            overlay.remove();
+            resolve(value);
+        }
+        overlay.querySelector('.pw-modal-ok').addEventListener('click', () => close(input.value || ''));
+        overlay.querySelector('.pw-modal-cancel').addEventListener('click', () => close(''));
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') close(input.value || '');
+            if (e.key === 'Escape') close('');
+        });
+        overlay.addEventListener('click', e => { if (e.target === overlay) close(''); });
+    });
+}
+
+async function ensureEditPassword() {
+    let pw = getEditPassword();
+    if (!pw) {
+        pw = await askPasswordModal('Нужен только для удаления риска.');
+        if (pw) setEditPassword(pw);
+    }
+    return pw;
+}
+
+async function getSharedRisks() {
+    try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        return data.risks || [];
+    } catch (e) {
+        console.warn('Не удалось получить риски с сервера:', e);
+        return null; // null = ошибка сети, отличаем от "пустого списка"
+    }
+}
+
+async function deleteRiskOnServer(id) {
+    const pw = await ensureEditPassword();
+    try {
+        const res = await fetch(API_URL + '?id=' + encodeURIComponent(id), {
+            method: 'DELETE',
+            headers: { 'x-edit-password': pw }
+        });
+        if (res.status === 401) {
+            setEditPassword('');
+            alert('Неверный пароль редактора — риск не удалён.');
+            return false;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return true;
+    } catch (e) {
+        alert('Не удалось удалить риск: ' + e.message);
+        return false;
+    }
+}
+
+async function deleteAllRisksOnServer() {
+    const pw = await ensureEditPassword();
+    try {
+        const res = await fetch(API_URL + '?all=1', {
+            method: 'DELETE',
+            headers: { 'x-edit-password': pw }
+        });
+        if (res.status === 401) {
+            setEditPassword('');
+            alert('Неверный пароль редактора — риски не удалены.');
+            return false;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return true;
+    } catch (e) {
+        alert('Не удалось очистить риски: ' + e.message);
+        return false;
+    }
+}
+
+// ═══════════════════════════════════════════════
+//  АРХИВ — риски прошедших дней (Day 1/2/3 истёк)
+// ═══════════════════════════════════════════════
+async function getArchiveRisks() {
+    try {
+        const res = await fetch(ARCHIVE_URL);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        return data.risks || [];
+    } catch (e) {
+        console.warn('Не удалось получить архив с сервера:', e);
+        return null;
+    }
+}
+
+// Абсолютно все риски и предупреждения за конкретный выбранный по календарю день
+async function getArchiveRisksByDate(dateStr) {
+    try {
+        const res = await fetch(ARCHIVE_URL + '?date=' + encodeURIComponent(dateStr));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        return data.risks || [];
+    } catch (e) {
+        console.warn('Не удалось получить архив за день:', e);
+        return null;
+    }
+}
+
+async function deleteArchiveRiskOnServer(id) {
+    const pw = await ensureEditPassword();
+    try {
+        const res = await fetch(ARCHIVE_URL + '?id=' + encodeURIComponent(id), {
+            method: 'DELETE',
+            headers: { 'x-edit-password': pw }
+        });
+        if (res.status === 401) {
+            setEditPassword('');
+            alert('Неверный пароль редактора — риск не удалён из архива.');
+            return false;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return true;
+    } catch (e) {
+        alert('Не удалось удалить риск из архива: ' + e.message);
+        return false;
+    }
+}
+
+function archiveRiskItemHtml(risk) {
+    const meta = risk.meta || {};
+    const isLine = !!meta.isLine;
+    const color = meta.color || '#94a3b8';
+    const icon = meta.kind === 'line' ? '╱' : (meta.kind === 'trapezoid' ? '▱' : '⬡');
+    const label = isLine
+        ? `📏 Линия — ${(meta.desc || '').slice(0,18)}`
+        : `${icon} <b>${meta.level || ''}</b> — ${(meta.desc || '').slice(0,18)}`;
+    const dateStr = risk.forDate ? new Date(risk.forDate).toLocaleDateString('ru-RU') : '—';
+    const isHidden = archiveHiddenIds.has(risk.id);
+    return `
+        <div class="risk-item${isHidden ? ' is-hidden-row' : ''}" id="arch-${risk.id}" style="border-left-color:${color};">
+            <div class="risk-item-top">
+                <span class="risk-item-label"><span>${label} <span class="risk-day-badge" style="background:rgba(245,158,11,.18);color:#f59e0b;">${dateStr}</span></span></span>
+                <span style="display:flex;align-items:center;gap:6px;">
+                    <button class="risk-item-eye archive-risk-eye${isHidden ? ' is-hidden' : ''}" data-archive-id="${risk.id}" title="Скрыть только у себя">
+                        <svg class="eye-open" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="eye-slash" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                    </button>
+                    <button class="risk-item-del" title="Удалить из архива" data-archive-id="${risk.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6m4-6v6m5-11v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                </span>
+            </div>
+        </div>`;
+}
+
+// Цвет дня в календаре = цвет МАКСИМАЛЬНОГО уровня риска за этот день
+// (5 наивысший — фиолетовый (только зимняя шкала), 4 высокий — красный,
+// 3 повышенный — оранжевый, и т.д.), независимо от того, летняя это
+// была шкала или зимняя. ВАЖНО: диапазон до 5 включительно — раньше
+// здесь стояло ограничение "lvl > 4", из-за чего риск зимнего уровня 5
+// (самый опасный) вообще не учитывался при выборе максимума, и день
+// красился в цвет менее опасного риска.
+const ARCHIVE_LEVEL_COLORS = {
+    0: 'rgb(2,132,199)',
+    1: 'rgb(0,180,0)',
+    2: 'rgb(202,138,4)',
+    3: 'rgb(234,88,12)',
+    4: 'rgb(220,38,38)',
+    5: 'rgb(230,0,200)'
+};
+
+let archiveAllRisks = null;       // кэш архива (прошедшие дни) с сервера
+let archiveLiveRisks = null;      // кэш ещё не заархивированных рисков (сегодня/завтра/послезавтра)
+let archiveDayMaxLevel = {};      // 'YYYY-MM-DD' -> максимальный уровень риска в этот день
+let archiveCalMonth = new Date(); // какой месяц сейчас показан в календаре
+let archiveSelectedDate = null;   // выбранная дата в формате YYYY-MM-DD
+
+function toDateKey(d) {
+    if (d instanceof Date) return d.toISOString().slice(0, 10);
+    return String(d).slice(0, 10);
+}
+
+// Принимает несколько списков рисков сразу (архив + ещё не заархивированные
+// текущие риски), чтобы цвет дня в календаре сразу учитывал и то, что
+// опубликовано только что и ещё не успело "уйти" в архив на сервере.
+function buildArchiveDayMap(...lists) {
+    const map = {};
+    lists.forEach(list => {
+        (list || []).forEach(risk => {
+            if (!risk.forDate) return;
+            const key = toDateKey(risk.forDate);
+            const lvl = Number(risk.meta && risk.meta.level);
+            if (Number.isNaN(lvl) || lvl < 0 || lvl > 5) return;
+            if (map[key] === undefined || lvl > map[key]) map[key] = lvl;
+        });
+    });
+    return map;
+}
+
+async function ensureArchiveLoaded(force) {
+    if (archiveAllRisks !== null && !force) return;
+    archiveAllRisks = await getArchiveRisks();
+    archiveLiveRisks = await getSharedRisks();
+    archiveDayMaxLevel = buildArchiveDayMap(archiveAllRisks, archiveLiveRisks);
+}
+
+function renderArchiveCalendar() {
+    const grid = document.getElementById('archiveCalGrid');
+    const title = document.getElementById('archiveCalTitle');
+    const year = archiveCalMonth.getFullYear();
+    const month = archiveCalMonth.getMonth();
+    title.textContent = archiveCalMonth.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+
+    const firstOfMonth = new Date(year, month, 1);
+    // Понедельник = 0 ... Воскресенье = 6
+    const leadEmpty = (firstOfMonth.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayKey = toDateKey(new Date());
+
+    let html = '';
+    for (let i = 0; i < leadEmpty; i++) html += '<div class="archive-cal-day empty"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const lvl = archiveDayMaxLevel[key];
+        const classes = ['archive-cal-day'];
+        let style = '';
+        if (lvl !== undefined) {
+            classes.push('has-risk');
+            const c = ARCHIVE_LEVEL_COLORS[lvl];
+            style = `border-color:${c}; box-shadow:0 0 6px ${c}80;`;
+        } else {
+            classes.push('no-risk');
+        }
+        if (key === todayKey) classes.push('today');
+        if (key === archiveSelectedDate) classes.push('selected');
+        if (key > todayKey) classes.push('future');
+        if (lvl !== undefined && (key === archiveSelectedDate || key === todayKey)) {
+            const ringColor = key === archiveSelectedDate ? 'var(--text-strong)' : 'var(--accent-2)';
+            const ringWidth = key === archiveSelectedDate ? '2px' : '1.5px';
+            style += ` box-shadow:0 0 6px ${ARCHIVE_LEVEL_COLORS[lvl]}80, 0 0 0 ${ringWidth} ${ringColor} inset;`;
+        }
+        html += `<div class="${classes.join(' ')}" style="${style}" data-date="${key}" title="${lvl !== undefined ? 'Макс. уровень: ' + lvl : 'Нет данных'}">${d}</div>`;
+    }
+    grid.innerHTML = html;
+
+    grid.querySelectorAll('.archive-cal-day:not(.empty):not(.future)').forEach(el => {
+        el.addEventListener('click', () => selectArchiveDate(el.dataset.date));
+    });
+}
+
+// Показ архива дня НА ОСНОВНОЙ карте (вместо отдельной мини-карты):
+// прячем текущие (живые) риски и рисуем поверх них геометрию из архива
+// выбранного дня. Возврат — кнопкой в баннере или закрытием панели дня.
+let archiveViewLayer = null;   // FeatureGroup с геометрией архивного дня на основной карте
+let archiveViewActive = false; // сейчас на карте архив, а не текущие риски
+let archiveViewLayersById = {}; // risk.id -> leaflet-слой этого риска (для скрытия по отдельности)
+let archiveHiddenIds = new Set(); // id рисков, скрытых пользователем только у себя (в рамках этого дня)
+
+function showArchiveDayOnMainMap(list) {
+    if (archiveViewLayer) { map.removeLayer(archiveViewLayer); archiveViewLayer = null; }
+    if (!archiveViewActive) {
+        clearAllRendered(); // прячем текущие (живые) риски со всей карты
+        archiveViewActive = true;
+    }
+    document.getElementById('archiveViewBanner').style.display = 'flex';
+
+    archiveViewLayer = L.featureGroup().addTo(map);
+    archiveViewLayersById = {};
+    const geomRisks = (list || []).filter(r => r.geo);
+    // Рисуем от менее опасного уровня к более опасному, чтобы на пересечениях
+    // сверху оказывался более серьёзный уровень (общий слой без "пен" —
+    // порядок отрисовки здесь единственный способ управлять этим).
+    const severityRank = level => { const n = parseFloat(level); return Number.isFinite(n) ? n : 999; };
+    geomRisks.sort((a, b) => severityRank((a.meta || {}).level) - severityRank((b.meta || {}).level));
+    geomRisks.forEach(risk => {
+        const meta = risk.meta || {};
+        const color = meta.color || '#94a3b8';
+        try {
+            const layer = L.geoJSON(risk.geo, {
+                style: {
+                    color,
+                    weight: meta.isLine ? 3 : 2,
+                    fillColor: color,
+                    // Полупрозрачная заливка (30%) — как и должно быть в архиве.
+                    fillOpacity: meta.isLine ? 0 : 0.3,
+                    dashArray: meta.isLine && meta.lineStyle && meta.lineStyle !== 'solid' ? '6,6' : null
+                }
+            });
+            const label = meta.isLine
+                ? `📏 ${meta.note || meta.desc || 'Линия'}`
+                : `⬡ Уровень ${meta.level ?? ''} — ${meta.desc || ''}`;
+            layer.bindPopup(label);
+            archiveViewLayersById[risk.id] = layer;
+            if (!archiveHiddenIds.has(risk.id)) layer.addTo(archiveViewLayer);
+        } catch (e) { console.warn('Не удалось отрисовать геометрию риска в архиве:', e); }
+    });
+
+    if (geomRisks.length) {
+        const bounds = archiveViewLayer.getBounds();
+        if (bounds.isValid()) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 10 });
+    }
+}
+
+// Скрыть/показать конкретный риск архивного дня только у себя (геометрия
+// на карте + сама карточка в списке) — без удаления из архива у всех.
+function toggleArchiveRiskVisibility(id) {
+    const hidden = archiveHiddenIds.has(id);
+    const layer = archiveViewLayersById[id];
+    if (hidden) {
+        archiveHiddenIds.delete(id);
+        if (layer && archiveViewLayer && !archiveViewLayer.hasLayer(layer)) archiveViewLayer.addLayer(layer);
+    } else {
+        archiveHiddenIds.add(id);
+        if (layer && archiveViewLayer && archiveViewLayer.hasLayer(layer)) archiveViewLayer.removeLayer(layer);
+    }
+    const btn = document.querySelector(`.archive-risk-eye[data-archive-id="${id}"]`);
+    if (btn) {
+        btn.classList.toggle('is-hidden', !hidden);
+        const row = document.getElementById('arch-' + id);
+        if (row) row.classList.toggle('is-hidden-row', !hidden);
+    }
+}
+
+function exitArchiveMapView() {
+    if (!archiveViewActive) return;
+    if (archiveViewLayer) { map.removeLayer(archiveViewLayer); archiveViewLayer = null; }
+    archiveViewActive = false;
+    document.getElementById('archiveViewBanner').style.display = 'none';
+    // Возвращаем текущие (живые) риски — используем уже загруженный список,
+    // без лишнего похода на сервер.
+    applyDayFilter();
+}
+async function selectArchiveDate(dateStr) {
+    archiveSelectedDate = dateStr;
+    archiveHiddenIds = new Set(); // сбрасываем скрытые риски — это состояние в рамках одного открытого дня
+    renderArchiveCalendar();
+
+    const panel = document.getElementById('archivePanel');
+    const heading = document.getElementById('archiveDateHeading');
+    const container = document.getElementById('archiveList');
+    panel.style.display = 'block';
+    const niceDate = new Date(dateStr).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+    heading.innerHTML = `<span>${niceDate}</span><button id="archiveDateClearBtn" title="Закрыть">✕</button>`;
+    document.getElementById('archiveDateClearBtn').addEventListener('click', () => {
+        archiveSelectedDate = null;
+        panel.style.display = 'none';
+        renderArchiveCalendar();
+        exitArchiveMapView();
+    });
+    container.innerHTML = '<div id="emptyListText">Загрузка…</div>';
+
+    const list = await getArchiveRisksByDate(dateStr);
+    if (list === null) {
+        container.innerHTML = '<div id="emptyListText">Нет связи с сервером</div>';
+        showArchiveDayOnMainMap([]);
+        return;
+    }
+    if (list.length === 0) {
+        container.innerHTML = '<div id="emptyListText">В этот день рисков и предупреждений не было</div>';
+        showArchiveDayOnMainMap([]);
+        return;
+    }
+    container.innerHTML = list.map(archiveRiskItemHtml).join('');
+    showArchiveDayOnMainMap(list);
+    container.querySelectorAll('.archive-risk-eye').forEach(btn => {
+        btn.addEventListener('click', () => {
+            toggleArchiveRiskVisibility(btn.dataset.archiveId);
+        });
+    });
+    container.querySelectorAll('.risk-item-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const id = btn.dataset.archiveId;
+            const ok = await deleteArchiveRiskOnServer(id);
+            if (ok) {
+                const el = document.getElementById('arch-' + id);
+                if (el) el.remove();
+                await ensureArchiveLoaded(true);
+                renderArchiveCalendar();
+                if (archiveSelectedDate) {
+                    const freshList = await getArchiveRisksByDate(archiveSelectedDate);
+                    showArchiveDayOnMainMap(freshList);
+                }
+            }
+        });
+    });
+}
+
+document.getElementById('archiveCalPrev').addEventListener('click', () => {
+    archiveCalMonth = new Date(archiveCalMonth.getFullYear(), archiveCalMonth.getMonth() - 1, 1);
+    renderArchiveCalendar();
+});
+document.getElementById('archiveCalNext').addEventListener('click', () => {
+    archiveCalMonth = new Date(archiveCalMonth.getFullYear(), archiveCalMonth.getMonth() + 1, 1);
+    renderArchiveCalendar();
+});
+
+(async function initArchiveCalendar() {
+    renderArchiveCalendar();
+    await ensureArchiveLoaded();
+    renderArchiveCalendar();
+})();
+
+
+// Параллельная линия для стиля "double" (как в редакторе)
+function buildParallelLine(latlngs, color) {
+    if (!latlngs || latlngs.length < 2) return null;
+    const offsetPoints = latlngs.map((ll, i) => {
+        const p = map.latLngToLayerPoint(ll);
+        const prev = latlngs[i - 1], next = latlngs[i + 1];
+        let nx = 0, ny = 0, count = 0;
+        [prev, next].forEach(other => {
+            if (!other) return;
+            const po = map.latLngToLayerPoint(other);
+            const dx = po.x - p.x, dy = po.y - p.y;
+            const len = Math.sqrt(dx*dx + dy*dy) || 1;
+            nx += -dy/len; ny += dx/len; count++;
+        });
+        if (count) { nx /= count; ny /= count; }
+        const offPoint = L.point(p.x + nx*5, p.y + ny*5);
+        return map.layerPointToLatLng(offPoint);
+    });
+    return L.polyline(offsetPoints, { color, weight: 1.6, interactive: false });
+}
+
+let currentDay = 1;
+let hatchesVisible = false; // глобальный переключатель штриховок (только у себя, локально) — по умолчанию скрыты
+let lastRisksList = []; // кэш последнего полного списка с сервера, для перерисовки при смене дня
+
+// ── Время трапеции в МСК (UTC+3) — для подписи и авто-исчезновения ──
+function fmtMskTime(ts) {
+    if (ts == null) return '';
+    const d = new Date(ts + 3 * 3600 * 1000);
+    return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+function trapTimeLabel(meta) {
+    if (!meta || meta.kind !== 'trapezoid' || meta.validFrom == null || meta.validTo == null) return '';
+    return `${fmtMskTime(meta.validFrom)}–${fmtMskTime(meta.validTo)} МСК`;
+}
+function isTrapezoidExpired(risk) {
+    const meta = risk && risk.meta;
+    return !!(meta && meta.kind === 'trapezoid' && meta.validTo != null && Date.now() >= meta.validTo);
+}
+
+// Кнопки "Не показывать" / "Показывать штрихи" — скрывают/возвращают штриховки
+// (град/шквал/торнадо) только у себя в браузере, на сервере и у других
+// пользователей ничего не меняется.
+function setHatchesVisible(v) {
+    hatchesVisible = v;
+    document.getElementById('hatchesOffBtn').classList.toggle('active', !v);
+    document.getElementById('hatchesOnBtn').classList.toggle('active', v);
+    Object.values(renderedLayers).forEach(rec => {
+        if (!rec.hatchOverlayLayers || rec.userHidden) return; // риск скрыт лично — не трогаем
+        rec.hatchOverlayLayers.forEach(ol => {
+            if (hatchesVisible) { if (!map.hasLayer(ol)) map.addLayer(ol); }
+            else { if (map.hasLayer(ol)) map.removeLayer(ol); }
+        });
+    });
+}
+function renderSharedRisk(risk) {
+    if (Number(risk.day || 1) !== currentDay) return; // не тот день — не показываем
+    if (!matchesSeason(risk, currentSeason)) return; // не тот тип риска (конв/снежн) — не показываем
+    if (isTrapezoidExpired(risk)) return; // время действия трапеции истекло — не показываем
+    if (renderedLayers[risk.id]) return; // уже отрисован
+    const meta = risk.meta || {};
+    const isLine = !!meta.isLine;
+    const level = meta.level;
+    // Для трапеций с зимними типами (IV/V/VI) используем цвет из WINTER_COLORS,
+    // для рисков (1-5) используем текущий сезонный цвет
+    const isWinterTrap = ['IV','V','VI'].includes(level);
+    const isSummerTrap = ['VIII','IX','STORM','TORNADO'].includes(level);
+    const isWinterPat = isWinterTrap && currentSeason === 'winter';
+    const displayColor = isLine
+        ? (meta.color || '#38bdf8')
+        : (riskColors[level] || meta.color || '#38bdf8');
+    const color = displayColor;
+    const dashArrays = { solid: null, dashed: '10,8', dashdot: '12,6,2,6', double: null };
+    const dashArray = isLine ? dashArrays[meta.lineStyle] : null;
+    const isHatchTrap = ['VIII','IX','IV','V','VI'].includes(level);
+    // Полигоны (не трапеции) с наложенными штриховками риска (град/шквал/торнадо)
+    // тоже обязаны рендериться через SVG, иначе их canvas-заливка (preferCanvas:true)
+    // добавляется в DOM позже и перекрывает уже нарисованную SVG-штриховку.
+    const hasHazardHatch = !isLine && meta.hatches && meta.hatches.length > 0;
+    // Все полигоны/линии риска рендерим через SVG (а не canvas): контуры
+    // получаются чёткими на любом масштабе/retina-экране, и к ним применяются
+    // CSS-фильтры (мягкая тень/свечение). Раньше через SVG шли только
+    // штрихованные/трапециевидные риски — теперь качество отрисовки одинаковое
+    // для всех уровней, сама геометрия и цвета не меняются.
+    const forceSvg = true;
+    // Риск 2 (умеренный) — используется только ниже для дефолта прозрачности,
+    // рендерер теперь общий для всех уровней (см. getRiskLevelRenderer).
+    const isModerate = !isLine && level === '2';
+
+    const layer = L.geoJSON(risk.geo, {
+        renderer: isLine ? svgRenderer : getRiskLevelRenderer(level),
+        style: {
+            color,
+            fillColor: isHatchTrap ? 'url(#pat-' + level + ')' : color,
+            // Обычные полигоны риска — заливка 30% (как в архиве). Разные
+            // уровни рисуются в отдельных "пенах" (см. getRiskLevelRenderer),
+            // поэтому порядок наложения уже не даёт цветам "переливаться" —
+            // высокая непрозрачность для этого больше не нужна.
+            fillOpacity: isLine ? 0 : (isHatchTrap ? 0.18 : 0.3),
+            weight: isLine ? (meta.lineStyle === 'double' ? 2 : 3) : (isHatchTrap ? 2 : 3),
+            lineJoin: 'round',
+            lineCap: 'round',
+            dashArray: dashArray || undefined
+        }
+    }).addTo(isHatchTrap ? map : drawnItems);
+
+    // Анимация появления нового риска на карте (лёгкий "поп"), плюс
+    // бегущий пунктир для линий-фронтов, нарисованных не сплошным стилем.
+    layer.eachLayer(l => {
+        if (!l._path) return;
+        l._path.classList.add('risk-appear');
+        l._path.addEventListener('animationend', () => l._path.classList.remove('risk-appear'), { once: true });
+        if (isLine && dashArray) l._path.classList.add('risk-line-ants');
+    });
+
+    if (isHatchTrap) {
+        layer.eachLayer(l => {
+            if (l._path) {
+                l._path.setAttribute('fill', 'url(#pat-' + level + ')');
+                l._path.classList.add('trap-glow-' + level);
+            }
+        });
+        drawnItems.addLayer(layer);
+    } else if (!isLine) {
+        // Обычные полигоны (без спецштриховки град/шквал/торнадо) — добавляем
+        // цветное свечение по цвету самого риска, иначе заливка выглядит
+        // блёкло и невыразительно на скриншотах/фото экрана.
+        layer.eachLayer(l => {
+            if (l._path) l._path.style.filter = `drop-shadow(0 0 4px ${color}) drop-shadow(0 1px 3px rgba(0,0,0,.45))`;
+        });
+    }
+
+    let doubleLineLayer = null;
+    if (isLine && meta.lineStyle === 'double' && risk.geo.geometry && risk.geo.geometry.type === 'LineString') {
+        const latlngs = risk.geo.geometry.coordinates.map(c => L.latLng(c[1], c[0]));
+        doubleLineLayer = buildParallelLine(latlngs, color);
+        if (doubleLineLayer) doubleLineLayer.addTo(drawnItems);
+    }
+
+    // Штриховки поверх полигона (передаются в meta.hatches как массив ['I','II','III'])
+    const hatchOverlayLayers = [];
+    if (!isLine && meta.hatches && meta.hatches.length > 0) {
+        meta.hatches.forEach(h => {
+            const ol = L.geoJSON(risk.geo, {
+                renderer: svgRenderer,
+                style: { color, weight: 0, fillColor: 'url(#hatch-' + h + ')', fillOpacity: 1, interactive: false }
+            }).addTo(map);
+            ol.eachLayer(l => {
+                if (l._path) l._path.setAttribute('fill', 'url(#hatch-' + h + ')');
+            });
+            if (!hatchesVisible) map.removeLayer(ol); // глобально выключено — не показываем сразу
+            hatchOverlayLayers.push(ol);
+        });
+    }
+
+    const shapeName = meta.kind === 'line' ? '📏 Линия' : (meta.kind === 'trapezoid' ? '🔻 Трапеция' : '📐 Полигон');
+
+    // Добавляем значки штриховок в попап если есть
+    const hatchLabels = { I: '🌧 Град ≥2см', II: '💨 Шквал ≥20м/с', III: '🌪 Торнадо F0+' };
+    const hatchHtml = (meta.hatches && meta.hatches.length > 0)
+        ? '<br><small>' + meta.hatches.map(h => hatchLabels[h] || h).join(' · ') + '</small>'
+        : '';
+
+    const timeLabel = trapTimeLabel(meta);
+    const popupHtml = isLine ? `
+        <b style="color:${color}">📏 Линия</b><br>
+        <i>${meta.desc || ''}</i>${meta.note ? `<br><small>${meta.note}</small>` : ''}
+    ` : `
+        <b style="color:${color}">${meta.level || ''}</b><br>
+        ${shapeName}<br>
+        <i>${meta.desc || ''}</i>${meta.note ? `<br><small>${meta.note}</small>` : ''}${hatchHtml}${timeLabel ? `<br><small>⏱ ${timeLabel}</small>` : ''}
+    `;
+    layer.bindPopup(popupHtml);
+    layer.bindTooltip(isLine ? `🔹 ${meta.note || meta.desc || ''}` : `${meta.kind === 'trapezoid' ? '🔻' : '🔷'} ${meta.level || ''} · ${meta.desc || ''}${timeLabel ? ' · ⏱ ' + timeLabel : ''}`, {
+        sticky: true, className: 'leaflet-tooltip-own'
+    });
+
+    renderedLayers[risk.id] = { layer, doubleLineLayer, hatchOverlayLayers, userHidden: false, countryHidden: false, countries: [], geo: risk.geo };
+    renderedLayers[risk.id].countries = computeRiskCountries(risk.geo);
+    applyCountryVisibility(risk.id);
+
+    document.getElementById('emptyListText').style.display = 'none';
+
+    const item = document.createElement('div');
+    item.className = 'risk-item';
+    item.id = 'view-' + risk.id;
+    item.style.borderLeftColor = color;
+    const icon = meta.kind === 'line' ? '╱' : (meta.kind === 'trapezoid' ? '▱' : '⬡');
+    const hatchBadges = (meta.hatches && meta.hatches.length > 0)
+        ? meta.hatches.map(h => `<span class="risk-day-badge" style="background:rgba(0,0,0,.25);color:#e2e8f0;">${h}</span>`).join('')
+        : '';
+    const label = isLine
+        ? `📏 Линия — ${(meta.desc || '').slice(0,18)}`
+        : `${icon} <b>${meta.level || ''}</b> — ${(meta.desc || '').slice(0,18)} ${hatchBadges}`;
+    const timerRowHtml = (meta.kind === 'trapezoid' && meta.validFrom != null && meta.validTo != null) ? `
+        <div class="risk-item-timer-row" data-valid-from="${meta.validFrom}" data-valid-to="${meta.validTo}">
+            <span class="ti-icon">⏱</span>
+            <div class="ti-main">
+                <div class="ti-top-line">
+                    <span class="ti-range">${timeLabel}</span>
+                    <span class="ti-countdown">--:--</span>
+                </div>
+                <div class="ti-bar"><div class="ti-bar-fill"></div></div>
+            </div>
+        </div>` : '';
+    // Заливка теперь сама по себе почти сплошная у обычных полигонов (см.
+    // renderSharedRisk), поэтому трапеции по умолчанию остаются на 100%.
+    // Остальные типы (полигоны, линии) по умолчанию ставятся на 35-40%,
+    // иначе плотная заливка перекрывает подложку карты.
+    const defaultOpacityPct = meta.kind === 'trapezoid' ? 100 : 40;
+    item.innerHTML = `
+        <div class="risk-item-top">
+            <span class="risk-item-label"><span>${label}</span></span>
+            <span style="display:flex;align-items:center;gap:4px;">
+                <button class="risk-item-eye" title="Скрыть только у себя">
+                    <svg class="eye-open" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="eye-slash" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                </button>
+                <button class="risk-item-locate" title="Показать на карте"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg></button>
+                <button class="risk-item-del" title="Удалить у всех"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6m4-6v6m5-11v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            </span>
+        </div>
+        ${timerRowHtml}
+        <div class="risk-item-opacity-row">
+            <span class="risk-item-opacity-icon" title="Прозрачность">◐</span>
+            <input type="range" class="risk-item-opacity" min="10" max="100" step="5" value="${defaultOpacityPct}" title="Прозрачность слоя">
+            <span class="risk-item-opacity-val">${defaultOpacityPct}%</span>
+        </div>`;
+
+    // Вспомогательные функции прозрачности (как в редакторе)
+    const baseFillOpacity = isLine ? 0 : (isHatchTrap ? 0.18 : 0.3);
+    function setLayerOpacity(v) {
+        layer.setStyle({ opacity: v, fillOpacity: baseFillOpacity * v });
+        if (isHatchTrap) {
+            layer.eachLayer(l => { if (l._path) l._path.setAttribute('fill-opacity', String(baseFillOpacity * v)); });
+        }
+        if (doubleLineLayer) doubleLineLayer.setStyle({ opacity: v });
+        hatchOverlayLayers.forEach(ol => ol.setStyle({ opacity: v, fillOpacity: v }));
+    }
+
+    const opacityInput = item.querySelector('.risk-item-opacity');
+    const opacityVal = item.querySelector('.risk-item-opacity-val');
+    // По умолчанию слой сразу ставится на нужный % (трапеции — 100%, всё
+    // остальное — 35%), чтобы не приходилось каждый раз вручную тянуть
+    // ползунок — визуально сразу совпадает с положением ползунка.
+    setLayerOpacity(defaultOpacityPct / 100);
+    opacityInput.addEventListener('input', () => {
+        const v = Number(opacityInput.value) / 100;
+        opacityVal.textContent = opacityInput.value + '%';
+        setLayerOpacity(v);
+    });
+
+    const eyeBtn = item.querySelector('.risk-item-eye');
+    eyeBtn.addEventListener('click', () => {
+        const hidden = eyeBtn.classList.toggle('is-hidden');
+        item.classList.toggle('is-hidden-row', hidden);
+        if (renderedLayers[risk.id]) renderedLayers[risk.id].userHidden = hidden;
+        const targetV = Number(opacityInput.value) / 100;
+        if (hidden) {
+            // Плавно гасим и убираем с карты (только у себя!)
+            const start = performance.now();
+            const dur = 200;
+            (function step(now) {
+                const t = Math.min(1, (now - start) / dur);
+                setLayerOpacity(targetV * (1 - t));
+                if (t < 1) requestAnimationFrame(step);
+                else {
+                    layer.eachLayer ? layer.eachLayer(l => map.hasLayer(l) && drawnItems.removeLayer(l)) : (map.hasLayer(layer) && drawnItems.removeLayer(layer));
+                    if (doubleLineLayer && map.hasLayer(doubleLineLayer)) drawnItems.removeLayer(doubleLineLayer);
+                    hatchOverlayLayers.forEach(ol => { try { map.removeLayer(ol); } catch(e){} });
+                }
+            })(performance.now());
+        } else {
+            // Риск скрыт страновым фильтром (галочка РФ/РБ/Укр снята) — не показываем,
+            // пока фильтр не включат обратно; но флаг userHidden уже обновлён выше,
+            // так что как только страну снова включат — риск появится сам.
+            if (renderedLayers[risk.id] && renderedLayers[risk.id].countryHidden) return;
+            // Возвращаем на карту и плавно показываем
+            drawnItems.addLayer(layer);
+            if (doubleLineLayer) drawnItems.addLayer(doubleLineLayer);
+            if (hatchesVisible) hatchOverlayLayers.forEach(ol => map.addLayer(ol));
+            setLayerOpacity(0);
+            const start = performance.now();
+            const dur = 200;
+            (function step(now) {
+                const t = Math.min(1, (now - start) / dur);
+                setLayerOpacity(targetV * t);
+                if (t < 1) requestAnimationFrame(step);
+            })(performance.now());
+        }
+    });
+
+    item.querySelector('.risk-item-locate').addEventListener('click', () => {
+        const b = layer.getBounds();
+        if (b.isValid()) map.fitBounds(b, { maxZoom: 9, padding: [40,40] });
+    });
+
+    item.querySelector('.risk-item-del').addEventListener('click', () => {
+        if (!confirm('Удалить этот риск у ВСЕХ пользователей?')) return;
+        deleteSharedRisk(risk.id);
+    });
+
+    document.getElementById('riskList').appendChild(item);
+}
+
+function removeSharedRiskFromMap(id) {
+    const rec = renderedLayers[id];
+    if (!rec) return;
+    drawnItems.removeLayer(rec.layer);
+    if (rec.doubleLineLayer) drawnItems.removeLayer(rec.doubleLineLayer);
+    if (rec.hatchOverlayLayers) rec.hatchOverlayLayers.forEach(ol => { try { map.removeLayer(ol); } catch(e){} });
+    delete renderedLayers[id];
+    const el = document.getElementById('view-' + id);
+    if (el) el.remove();
+    if (!document.querySelector('.risk-item')) {
+        document.getElementById('emptyListText').style.display = 'block';
+    }
+}
+
+function clearAllRendered() {
+    Object.keys(renderedLayers).forEach(id => removeSharedRiskFromMap(id));
+    document.getElementById('emptyListText').style.display = 'block';
+}
+
+// Удаляем риск через сервер (требует пароль редактора) — пропадёт у всех
+async function deleteSharedRisk(id) {
+    const ok = await deleteRiskOnServer(id);
+    if (ok) removeSharedRiskFromMap(id);
+    updateSyncStatus();
+}
+
+async function syncRisksFromServer() {
+    const list = await getSharedRisks();
+    if (list === null) { updateSyncStatus(); return; } // ошибка сети — не трогаем текущее отображение
+    lastRisksList = list;
+    // Пока открыт просмотр архивного дня на карте — не перерисовываем поверх
+    // него текущие (живые) риски, иначе они "выталкивали" бы архив каждые 5 сек.
+    if (!archiveViewActive) applyDayFilter();
+    updateSyncStatus();
+    // Живые (ещё не заархивированные) риски меняются каждые 5 сек — пересчитываем
+    // цвет дней в архивном календаре сразу, без похода на /api/archive.
+    archiveLiveRisks = list;
+    if (archiveAllRisks !== null) {
+        archiveDayMaxLevel = buildArchiveDayMap(archiveAllRisks, archiveLiveRisks);
+        renderArchiveCalendar();
+    }
+}
+
+// Перерисовывает карту/список под currentDay, используя уже загруженный lastRisksList
+// (без нового запроса к серверу) — вызывается и при смене вкладки Day 1/2/3.
+function applyDayFilter() {
+    const visibleForDay = lastRisksList.filter(r =>
+        Number(r.day || 1) === currentDay && matchesSeason(r, currentSeason) && !isTrapezoidExpired(r)
+    );
+    const visibleIds = new Set(visibleForDay.map(r => r.id));
+
+    Object.keys(renderedLayers).forEach(id => {
+        if (!visibleIds.has(id)) removeSharedRiskFromMap(id);
+    });
+    visibleForDay.forEach(risk => renderSharedRisk(risk));
+
+    const lbl = document.getElementById('dayLabel');
+    if (lbl) lbl.textContent = 'Day ' + currentDay;
+}
+
+// Заполняем даты в карточках дней (по календарю МСК)
+function fillDayCardDates() {
+    const fmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    for (let i = 1; i <= 3; i++) {
+        const d = new Date(Date.now() + 3 * 3600 * 1000); // "стенные" часы МСК
+        d.setUTCDate(d.getUTCDate() + (i - 1));
+        const el = document.getElementById('dayDate' + i);
+        if (el) el.textContent = fmt.format(d);
+    }
+}
+fillDayCardDates();
+
+// ── Таймер до смены суток по МСК (00:00) — рядом с вкладками Day 1/2/3 ──
+// Когда наступает 00:00 МСК, Day 1 становится "вчера", Day 2 → Day 1 и т.д.
+// (сам роллинг делает сервер при следующем запросе — здесь просто считаем
+// обратный отсчёт и один раз обновляем даты/риски в момент смены суток).
+function msUntilMskMidnight() {
+    const mskWall = new Date(Date.now() + 3 * 3600 * 1000); // "стенное" время МСК, представленное как UTC
+    const nextMidnight = Date.UTC(mskWall.getUTCFullYear(), mskWall.getUTCMonth(), mskWall.getUTCDate() + 1, 0, 0, 0, 0);
+    return nextMidnight - mskWall.getTime();
+}
+let dayRolloverJustHappened = false;
+function updateDayRolloverTimer() {
+    const ms = msUntilMskMidnight();
+    const totalDayMs = 24 * 3600 * 1000;
+    const timeEl = document.getElementById('dayRolloverTimeText');
+    if (timeEl) timeEl.textContent = fmtCountdown(ms);
+    const ring = document.getElementById('drcRingFg');
+    if (ring) {
+        const circumference = 113.1;
+        const elapsedFraction = Math.max(0, Math.min(1, 1 - ms / totalDayMs));
+        ring.setAttribute('stroke-dashoffset', (circumference * elapsedFraction).toFixed(2));
+        ring.style.stroke = ms < 3600 * 1000 ? '#ef4444' : (ms < 3 * 3600 * 1000 ? '#f59e0b' : '#10b981');
+    }
+    if (ms > 23.5 * 3600 * 1000) {
+        // Только что перевалило за полночь по МСК — обновляем даты и риски один раз
+        if (!dayRolloverJustHappened) {
+            dayRolloverJustHappened = true;
+            fillDayCardDates();
+            syncRisksFromServer();
+        }
+    } else {
+        dayRolloverJustHappened = false;
+    }
+}
+updateDayRolloverTimer();
+setInterval(updateDayRolloverTimer, 1000);
+
+// ── Сворачиваемые блоки сайдбара ──────────────────────────────────────
+// Клик по заголовку блока сворачивает/разворачивает его содержимое.
+// Состояние (что свёрнуто) запоминается в localStorage — при следующем
+// заходе блоки остаются в том виде, в каком их оставили. Ничего не
+// удаляется — просто визуально скрывается, чтобы не мешало.
+(function initCollapsibleSections() {
+    const STORAGE_KEY = 'ems_viewer_collapsed_sections';
+    let collapsedSet;
+    try { collapsedSet = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); }
+    catch (e) { collapsedSet = new Set(); }
+
+    function persist() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...collapsedSet])); } catch (e) {}
+    }
+
+    document.querySelectorAll('.form-group[data-collapse-key]').forEach(group => {
+        const key = group.getAttribute('data-collapse-key');
+        const title = group.querySelector(':scope > .section-title');
+        if (!title) return;
+        if (collapsedSet.has(key)) group.classList.add('collapsed');
+        title.addEventListener('click', () => {
+            const isCollapsed = group.classList.toggle('collapsed');
+            if (isCollapsed) collapsedSet.add(key); else collapsedSet.delete(key);
+            persist();
+        });
+    });
+})();
+
+document.querySelectorAll('.day-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.day-tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentDay = Number(btn.dataset.day);
+        applyDayFilter();
+    });
+});
+
+// Первичная загрузка + периодический опрос сервера (раз в 5 секунд —
+// этого достаточно для рассылки метеорисков, не нагружает базу)
+syncRisksFromServer();
+setInterval(syncRisksFromServer, 5000);
+// Отдельная лёгкая проверка на истечение времени трапеций между полными
+// синхронизациями с сервером — трапеция пропадает точно по времени «до»,
+// не дожидаясь очередного запроса к серверу.
+// Важно: пока открыт просмотр архивного дня на карте — пропускаем,
+// иначе через 15 сек текущие (живые) риски накладывались бы поверх
+// архива и получалась каша из двух наборов рисков.
+setInterval(() => { if (!archiveViewActive) applyDayFilter(); }, 15000);
+
+// ── Живой обратный отсчёт (тикающие часы) рядом с трапецией ──
+function fmtCountdown(ms) {
+    if (ms <= 0) return '00:00';
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function updateTrapCountdowns() {
+    document.querySelectorAll('.risk-item-timer-row').forEach(row => {
+        const validTo = Number(row.dataset.validTo);
+        const validFrom = Number(row.dataset.validFrom);
+        if (!validTo) return;
+        const remain = validTo - Date.now();
+        const total = Math.max(validTo - (validFrom || (validTo - 3 * 3600 * 1000)), 1);
+        const frac = Math.max(0, Math.min(1, remain / total));
+        const countdownEl = row.querySelector('.ti-countdown');
+        const barFillEl = row.querySelector('.ti-bar-fill');
+        if (countdownEl) countdownEl.textContent = remain > 0 ? fmtCountdown(remain) : 'истекло';
+        if (barFillEl) {
+            barFillEl.style.width = (frac * 100).toFixed(1) + '%';
+            barFillEl.style.background = remain <= 0 ? '#64748b' : (remain < 5 * 60 * 1000 ? '#ef4444' : (remain < 15 * 60 * 1000 ? '#f59e0b' : '#10b981'));
+        }
+        row.classList.toggle('ti-urgent', remain > 0 && remain < 5 * 60 * 1000);
+        row.classList.toggle('ti-expired', remain <= 0);
+    });
+}
+updateTrapCountdowns();
+setInterval(updateTrapCountdowns, 1000);
+
+document.getElementById('refreshRisksBtn').addEventListener('click', syncRisksFromServer);
+
+let lastSyncOk = true;
+function updateSyncStatus() {
+    const el = document.getElementById('syncStatus');
+    if (!el) return;
+    const count = Object.keys(renderedLayers).length;
+    const now = new Date();
+    const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    el.textContent = count > 0
+        ? `Получено: ${count} риск(ов) · обновлено ${time}`
+        : `Пока ничего не получено`;
+}
+updateSyncStatus();
+
+// ═══════════════════════════════════════════════
+//  СТАТИСТИКА ПОСЕЩЕНИЙ (сколько сейчас на сайте + сколько побывало всего)
+//  Простой "пульс": раз в 15 сек шлём на сервер свой clientId (случайный,
+//  генерируется один раз и хранится в localStorage) — сервер помечает
+//  "видели только что" и возвращает актуальные цифры. Онлайн = разные
+//  clientId, приславшие пульс за последние ~40 сек. Всего = сколько разных
+//  clientId вообще когда-либо заходило (и в редактор, и в просмотр).
+// ═══════════════════════════════════════════════
+function getPresenceClientId() {
+    let id = localStorage.getItem('ems_client_id');
+    if (!id) {
+        id = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('ems_client_id', id);
+    }
+    return id;
+}
+
+function renderPresenceStats(stats) {
+    const el = document.getElementById('presenceStatus');
+    if (!el || !stats) return;
+    const FAKE_TOTAL_VISITORS = 402; // фиксированное число просмотров вместо реального счётчика
+    el.textContent = `🟢 Сейчас на сайте: ${stats.online} · 👁 Всего побывало: ${FAKE_TOTAL_VISITORS}`;
+}
+
+async function sendPresenceHeartbeat() {
+    try {
+        const res = await fetch(PRESENCE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientId: getPresenceClientId(), page: 'viewer' })
+        });
+        if (!res.ok) return;
+        renderPresenceStats(await res.json());
+    } catch (e) { /* тихо игнорируем — не критично для основной работы сайта */ }
+}
+sendPresenceHeartbeat();
+setInterval(sendPresenceHeartbeat, 15000);
+
+
+
+// ═══════════════════════════════════════════════
+//  ОЧИСТИТЬ ОТОБРАЖЕНИЕ (удаляет все риски на сервере — нужен пароль)
+
+//
+// ═══════════════════════════════════════════════
+//document.getElementById('clearAllBtn').addEventListener('click', async () => {
+ //   if (!confirm('Удалить ВСЕ риски (в т.ч. у редактора)? Это нельзя отменить.')) return;
+   // const ok = await deleteAllRisksOnServer();
+   // if (ok) {
+    //    Object.keys(renderedLayers).forEach(id => removeSharedRiskFromMap(id));
+     //   updateSyncStatus();
+   // }
+//});
+
+
+// ═══════════════════════════════════════════════
+//  ПОИСК ГОРОДА
+// ═══════════════════════════════════════════════
+(function initCitySearch() {
+    const btn = document.getElementById('citySearchBtn');
+    const box = document.getElementById('citySearchBox');
+    const input = document.getElementById('citySearchInput');
+    const results = document.getElementById('citySearchResults');
+    const status = document.getElementById('citySearchStatus');
+    let marker = null;
+    let timer = null;
+    let requestSeq = 0;
+
+    function openBox() {
+        box.classList.add('open');
+        setTimeout(() => input.focus(), 10);
+    }
+    function closeBox() {
+        box.classList.remove('open');
+    }
+
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        box.classList.contains('open') ? closeBox() : openBox();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (box.classList.contains('open') && !box.contains(e.target) && e.target !== btn) closeBox();
+    });
+    box.addEventListener('click', (e) => e.stopPropagation());
+
+    async function runSearch(q) {
+        if (!q || q.length < 2) { results.innerHTML = ''; status.textContent = ''; return; }
+        status.textContent = 'Поиск...';
+        const mySeq = ++requestSeq;
+        try {
+            const url = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=0&limit=7&accept-language=ru&q=' + encodeURIComponent(q);
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const data = await res.json();
+            if (mySeq !== requestSeq) return; // устаревший ответ — игнорируем
+            results.innerHTML = '';
+            if (!Array.isArray(data) || data.length === 0) {
+                status.textContent = 'Ничего не найдено';
+                return;
+            }
+            status.textContent = '';
+            data.forEach(place => {
+                const item = document.createElement('div');
+                item.className = 'city-result-item';
+                item.textContent = place.display_name;
+                item.addEventListener('click', () => goToPlace(place));
+                results.appendChild(item);
+            });
+        } catch (err) {
+            if (mySeq !== requestSeq) return;
+            status.textContent = 'Ошибка поиска, попробуйте ещё раз';
+        }
+    }
+
+    function goToPlace(place) {
+        const lat = parseFloat(place.lat);
+        const lon = parseFloat(place.lon);
+        if (isNaN(lat) || isNaN(lon)) return;
+        map.flyTo([lat, lon], 10, { duration: 1.1 });
+        if (marker) map.removeLayer(marker);
+        marker = L.marker([lat, lon]).addTo(map).bindPopup(place.display_name).openPopup();
+        closeBox();
+        results.innerHTML = '';
+        status.textContent = '';
+        input.value = '';
+    }
+
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (q.length < 2) { results.innerHTML = ''; status.textContent = ''; return; }
+        timer = setTimeout(() => runSearch(q), 450);
+    });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { clearTimeout(timer); runSearch(input.value.trim()); }
+        if (e.key === 'Escape') closeBox();
+    });
+})();
+
+
+// ═══════════════════════════════════════════════
+//  ЛЕГЕНДА
+// ═══════════════════════════════════════════════
+const legend      = document.getElementById('riskLegend');
+const legCloseBtn = document.getElementById('legCloseBtn');
+const legToggle   = document.getElementById('legendToggleBtn');
+
+// Обработчик кликов по пунктам легенды
+document.querySelectorAll('.leg-item-clickable').forEach(item => {
+    item.addEventListener('click', function(e) {
+        const level = this.dataset.riskLevel;
+        if (!level) return;
+        // Находим соответствующий блок с описанием
+        const detail = document.querySelector(`.leg-detail[data-risk-detail="${level}"]`);
+        if (!detail) return;
+        // Переключаем видимость
+        const isVisible = detail.style.display !== 'none' && detail.style.display !== '';
+        detail.style.display = isVisible ? 'none' : 'block';
+        // Можно также добавить анимацию или класс
+        this.classList.toggle('expanded');
+    });
+});
+
+function closeLegend() {
+    legend.classList.add('legend-hidden');
+    legToggle.style.display = 'flex';
+}
+function openLegend() {
+    legToggle.style.display = 'none';
+    legend.classList.remove('legend-hidden');
+}
+
+legCloseBtn.addEventListener('click', closeLegend);
+legToggle.addEventListener('click', openLegend);
+
+// ═══════════════════════════════════════════════
+//  МОБИЛЬНАЯ ПАНЕЛЬ (bottom sheet)
+// ═══════════════════════════════════════════════
+const sidebar    = document.getElementById('sidebar');
+const toggleBtn  = document.getElementById('panelToggle');
+const sheetBackdrop = document.getElementById('sheetBackdrop');
+const sheetHandle   = document.getElementById('sheetHandle');
+
+function setPanelToggleLabel(open) {
+    toggleBtn.innerHTML = open
+        ? '<span class="pt-icon">✕</span><span class="pt-label">Закрыть</span>'
+        : '<span class="pt-icon">👁️</span><span class="pt-label">Список рисков</span>';
+    toggleBtn.classList.toggle('is-open', open);
+}
+
+function showBackdrop() {
+    sheetBackdrop.style.display = 'block';
+    requestAnimationFrame(() => sheetBackdrop.classList.add('visible'));
+}
+function hideBackdrop() {
+    sheetBackdrop.classList.remove('visible');
+    setTimeout(() => { if (!sheetBackdrop.classList.contains('visible')) sheetBackdrop.style.display = 'none'; }, 300);
+}
+
+function openPanel() {
+    sidebar.classList.add('open');
+    document.body.classList.add('sheet-open');
+    setPanelToggleLabel(true);
+    showBackdrop();
+}
+function closePanel() {
+    sidebar.classList.remove('open');
+    document.body.classList.remove('sheet-open');
+    setPanelToggleLabel(false);
+    hideBackdrop();
+}
+
+toggleBtn.addEventListener('click', () => {
+    sidebar.classList.contains('open') ? closePanel() : openPanel();
+});
+sheetBackdrop.addEventListener('click', closePanel);
+
+map.on('click', () => { if (window.innerWidth <= 700) closePanel(); });
+sidebar.addEventListener('transitionend', () => map.invalidateSize());
+
+// Свайп-вниз по «ручке» листа — естественный жест закрытия bottom sheet
+(function enableSheetDragToClose() {
+    let dragging = false, startY = 0, lastDelta = 0;
+    function onStart(e) {
+        if (window.innerWidth > 700) return;
+        dragging = true;
+        startY = (e.touches ? e.touches[0].clientY : e.clientY);
+        sidebar.style.transition = 'none';
+    }
+    function onMove(e) {
+        if (!dragging) return;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY);
+        lastDelta = Math.max(0, y - startY);
+        sidebar.style.transform = `translateY(${lastDelta}px)`;
+    }
+    function onEnd() {
+        if (!dragging) return;
+        dragging = false;
+        sidebar.style.transition = '';
+        sidebar.style.transform = '';
+        if (lastDelta > 90) closePanel();
+        lastDelta = 0;
+    }
+    sheetHandle.addEventListener('touchstart', onStart, { passive: true });
+    sheetHandle.addEventListener('touchmove', onMove, { passive: true });
+    sheetHandle.addEventListener('touchend', onEnd);
+    sheetHandle.addEventListener('mousedown', onStart);
+    window.addEventListener('mousemove', e => { if (dragging) onMove(e); });
+    window.addEventListener('mouseup', onEnd);
+})();
+
+// ═══════════════════════════════════════════════
+//  РЕДАКТОР ТЕМЫ
+// ═══════════════════════════════════════════════
+const THEME_VARS_V = [
+    { key: '--bg',         label: 'Фон страницы' },
+    { key: '--bg-panel',   label: 'Фон панели' },
+    { key: '--bg-input',   label: 'Фон инпутов' },
+    { key: '--border',     label: 'Граница' },
+    { key: '--text',       label: 'Текст' },
+    { key: '--text-muted', label: 'Приглушённый текст' },
+    { key: '--accent',     label: 'Акцент (кнопки)' },
+];
+const THEME_PRESETS_V = {
+    '🌙 Тёмный': { '--bg':'#0f172a','--bg-panel':'#1e293b','--bg-input':'#0f172a','--border':'#334155','--text':'#ffffff','--text-muted':'#94a3b8','--accent':'#4f46e5' },
+    '🌑 Полночь': { '--bg':'#050a12','--bg-panel':'#0d1526','--bg-input':'#050a12','--border':'#1e2d45','--text':'#e2e8f0','--text-muted':'#7c93b0','--accent':'#6366f1' },
+    '🪨 Сланец': { '--bg':'#111827','--bg-panel':'#1f2937','--bg-input':'#111827','--border':'#374151','--text':'#f9fafb','--text-muted':'#9ca3af','--accent':'#3b82f6' },
+    '🌲 Лесной': { '--bg':'#0d1b0f','--bg-panel':'#132116','--bg-input':'#0d1b0f','--border':'#234d2a','--text':'#d1fae5','--text-muted':'#6ee7b7','--accent':'#10b981' },
+    '🔵 Океан':  { '--bg':'#0c1a2e','--bg-panel':'#122240','--bg-input':'#0c1a2e','--border':'#1e4080','--text':'#e0f2fe','--text-muted':'#7dd3fc','--accent':'#0ea5e9' },
+    '☀️ Светлый': { '--bg':'#f1f5f9','--bg-panel':'#ffffff','--bg-input':'#f8fafc','--border':'#e2e8f0','--text':'#0f172a','--text-muted':'#475569','--accent':'#4f46e5' },
+    '🌤 Туман':  { '--bg':'#e8ecf0','--bg-panel':'#f5f7fa','--bg-input':'#ffffff','--border':'#cdd5df','--text':'#1a2232','--text-muted':'#556070','--accent':'#2563eb' },
+};
+function rgbToHexV(rgb) {
+    if (!rgb) return '#000000'; rgb=rgb.trim();
+    if (rgb.startsWith('#')) return rgb.length===4?'#'+rgb[1]+rgb[1]+rgb[2]+rgb[2]+rgb[3]+rgb[3]:rgb;
+    const m=rgb.match(/\d+/g); if(!m||m.length<3) return '#000000';
+    return '#'+m.slice(0,3).map(n=>parseInt(n).toString(16).padStart(2,'0')).join('');
+}
+function applyThemePresetV(preset) {
+    Object.entries(preset).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
+    THEME_VARS_V.forEach(({key})=>{
+        const id='teditv_'+key.replace(/^--|[-]/g,'_');
+        const inp=document.getElementById(id);
+        const hex=document.getElementById(id+'_hex');
+        if(inp&&preset[key])inp.value=preset[key];
+        if(hex&&preset[key])hex.textContent=preset[key];
+    });
+    try{localStorage.setItem('ems-custom-theme',JSON.stringify(preset));}catch(e){}
+    highlightActivePresetV();
+}
+function loadCustomThemeV() {
+    try{ const s=JSON.parse(localStorage.getItem('ems-custom-theme')||'null'); if(s) Object.entries(s).forEach(([k,v])=>document.documentElement.style.setProperty(k,v)); }catch(e){}
+}
+function currentThemeMatchesPresetV(preset) {
+    return THEME_VARS_V.every(({key}) => {
+        const cur = rgbToHexV(getComputedStyle(document.documentElement).getPropertyValue(key).trim()).toLowerCase();
+        return !preset[key] || cur === preset[key].toLowerCase();
+    });
+}
+function highlightActivePresetV() {
+    document.querySelectorAll('.te-preset-card').forEach(card => {
+        const name = card.dataset.presetName;
+        card.classList.toggle('active', currentThemeMatchesPresetV(THEME_PRESETS_V[name]));
+    });
+}
+function buildThemeEditorV() {
+    const modal=document.createElement('div'); modal.id='themeEditorModal';
+    modal.className='te-overlay';
+    const box=document.createElement('div');
+    box.className='te-box';
+    box.innerHTML=`<div class="te-header">
+        <span class="te-title">🎨 Редактор темы</span>
+        <button id="teCVClose" class="te-close">✕</button>
+    </div>
+    <div class="te-section-label">Пресеты</div>
+    <div id="teCVPresets" class="te-presets"></div>
+    <div class="te-section-label">Свои цвета</div>
+    <div id="teCVGrid" class="te-color-grid"></div>
+    <button id="teCVReset" class="te-reset-btn">↺ Сбросить к стандартной теме</button>`;
+    modal.appendChild(box); document.body.appendChild(modal);
+
+    const pr=document.getElementById('teCVPresets');
+    Object.entries(THEME_PRESETS_V).forEach(([name, preset])=>{
+        const card=document.createElement('button');
+        card.className='te-preset-card';
+        card.dataset.presetName=name;
+        const swatchKeys=['--bg','--bg-panel','--accent','--text'];
+        card.innerHTML=`
+            <span class="te-preset-name">${name}</span>
+            <span class="te-preset-swatches">
+                ${swatchKeys.map(k=>`<span class="te-preset-swatch" style="background:${preset[k]||'transparent'}"></span>`).join('')}
+            </span>`;
+        card.onclick=()=>applyThemePresetV(preset);
+        pr.appendChild(card);
+    });
+
+    const grid=document.getElementById('teCVGrid');
+    THEME_VARS_V.forEach(({key,label})=>{
+        const id='teditv_'+key.replace(/^--|[-]/g,'_');
+        const hexVal=rgbToHexV(getComputedStyle(document.documentElement).getPropertyValue(key).trim());
+        const row=document.createElement('div');
+        row.className='te-color-row';
+        row.innerHTML=`
+            <span class="te-color-label">${label}</span>
+            <span class="te-color-right">
+                <span class="te-color-hex" id="${id}_hex">${hexVal}</span>
+                <span class="te-color-swatch-wrap" style="background:${hexVal}">
+                    <input type="color" id="${id}" value="${hexVal}">
+                </span>
+            </span>`;
+        grid.appendChild(row);
+        const inp=row.querySelector('input');
+        const wrap=row.querySelector('.te-color-swatch-wrap');
+        const hexLabel=row.querySelector('.te-color-hex');
+        inp.oninput=()=>{
+            document.documentElement.style.setProperty(key,inp.value);
+            wrap.style.background=inp.value;
+            hexLabel.textContent=inp.value;
+            try{const s={}; THEME_VARS_V.forEach(({key:k})=>s[k]=getComputedStyle(document.documentElement).getPropertyValue(k).trim()); localStorage.setItem('ems-custom-theme',JSON.stringify(s));}catch(e){}
+            highlightActivePresetV();
+        };
+    });
+
+    document.getElementById('teCVClose').onclick=()=>modal.remove();
+    document.getElementById('teCVReset').onclick=()=>{ const d=document.documentElement.getAttribute('data-theme')!=='light'; applyThemePresetV(d?THEME_PRESETS_V['🌙 Тёмный']:THEME_PRESETS_V['☀️ Светлый']); };
+    modal.onclick=e=>{ if(e.target===modal)modal.remove(); };
+    highlightActivePresetV();
+}
+loadCustomThemeV();
+
+
+function showPatapimEasterEgg() {
+    if (document.getElementById('patapimModal')) return;
+
+    const modal = document.createElement('div');
+    modal.id = 'patapimModal';
+    modal.className = 'patapim-modal-overlay';
+
+    // Используем класс patapim-container для обеих карточек
+    modal.innerHTML = `
+        <div class="patapim-container">
+            <!-- Первая карточка -->
+            <div class="patapim-modal">
+                <img class="patapim-img" src="assets/patapim.jpg" alt="ANATOLIY PATAPIM">
+                <div class="patapim-caption">ANATOLIY PATAPIM</div>
+            </div>
+
+            <!-- Вторая карточка -->
+            <div class="patapim-modal">
+                <img class="patapim-img" src="assets/homelander.jpg" alt="Homelander">
+                <div class="patapim-caption">
+                    сайтик задизайнил <a href="https://t.me/juact" target="_blank" style="color: inherit; text-decoration: underline;">tg @juact</a>
+                </div>
+            </div>
+        </div>`;
+
+    document.body.appendChild(modal);
+
+    const audio = new Audio('assets/patapim.mp3');
+    audio.volume = 0.9;
+    audio.play().catch(() => {});
+
+    const close = () => { audio.pause(); modal.remove(); };
+    modal.addEventListener('click', close);
+    document.addEventListener('keydown', function esc(e) {
+        if (e.key === 'Escape') {
+            close();
+            document.removeEventListener('keydown', esc);
+        }
+    });
+}
+
+const easterBoltElV = document.getElementById('easterBolt');
+if (easterBoltElV) easterBoltElV.addEventListener('click', showPatapimEasterEgg);
+
+// ═══════════════════════════════════════════════
+//  УСЛОВИЯ ИСПОЛЬЗОВАНИЯ
+// ═══════════════════════════════════════════════
+function buildTermsModal() {
+    const modal = document.createElement('div');
+    modal.id = 'termsModal';
+    modal.className = 'terms-modal-overlay';
+    modal.innerHTML = `
+        <div class="terms-modal">
+            <div class="terms-modal-title">
+                <span>Условия использования</span>
+                <button class="terms-modal-close" id="termsCloseBtn">✕</button>
+            </div>
+            <div class="terms-modal-body">
+                <div class="terms-modal-warning">
+                    Все прогнозы и риски, представленные на этом сайте, являются неофициальными.
+                    Официальные данные предоставляются исключительно Гидрометцентром.
+                </div>
+                <p>EMS SPC Risks — независимый некоммерческий проект визуализации метеорологических
+                рисков, вдохновлённый картами Storm Prediction Center (SPC, США). Карты создаются
+                участниками сообщества в ознакомительных и любительских целях.</p>
+                <p>Перед принятием любых решений, связанных с безопасностью — в первую очередь при
+                угрозе штормов, града, шквалов или иных опасных явлений — всегда руководствуйтесь
+                официальными прогнозами и предупреждениями Гидрометцентра.</p>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+    document.getElementById('termsCloseBtn').onclick = () => modal.remove();
+    modal.onclick = e => { if (e.target === modal) modal.remove(); };
+}
+document.getElementById('termsBtn').addEventListener('click', () => {
+    if (!document.getElementById('termsModal')) buildTermsModal();
+});
+
+// ═══════════════════════════════════════════════
+//  ЗАЩИТНЫЙ ВОДЯНОЙ ЗНАК @Emsquad
+//  Браузер не может достоверно поймать сам факт
+//  скриншота — рабочих API для этого не существует
+//  ни в одном браузере. Поэтому знак всегда чуть
+//  виден на экране (и попадёт в любой снимок), а на
+//  косвенные признаки попытки захвата экрана
+//  (PrintScreen, Cmd/Win+Shift+S, скрытие вкладки,
+//  потеря фокуса окна) — кратко "вспыхивает" ярче.
+// ═══════════════════════════════════════════════
+(function initEmsWatermark() {
+    const WM_TEXT = '@Emsquad';
+    const layer = document.getElementById('emsWatermarkLayer');
+    if (!layer) return;
+
+    function tileWatermark() {
+        const cols = Math.ceil(window.innerWidth / 170) + 4;
+        const rows = Math.ceil(window.innerHeight / 110) + 4;
+        const count = cols * rows;
+        let html = '';
+        for (let i = 0; i < count; i++) html += `<span>${WM_TEXT}</span>`;
+        layer.innerHTML = html;
+    }
+    tileWatermark();
+    window.addEventListener('resize', tileWatermark);
+
+    let flashTimer = null;
+    function flashWatermark(duration = 2200) {
+        layer.classList.add('ems-wm-flash');
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => layer.classList.remove('ems-wm-flash'), duration);
+    }
+
+    // PrintScreen и системные комбинации создания скриншота
+    document.addEventListener('keydown', (e) => {
+        const key = e.key;
+        const isPrintScreen = key === 'PrintScreen';
+        const isMacCapture = e.metaKey && e.shiftKey && ['3', '4', '5'].includes(key);
+        const isWinSnip = (e.metaKey || e.key === 'Meta') && e.shiftKey && key.toLowerCase() === 's';
+        if (isPrintScreen || isMacCapture || isWinSnip) flashWatermark(3000);
+    });
+
+    // Потеря фокуса окна / скрытие вкладки — часто сопутствует
+    // скриншоту, записи экрана или переключению в стороннее ПО
+    window.addEventListener('blur', () => flashWatermark(1600));
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flashWatermark(1600);
+    });
+
+    // Попытка скопировать содержимое страницы
+    document.addEventListener('copy', () => flashWatermark(1800));
+})();
+
+// Переключение боковой панели на десктопе
+const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+
+if (sidebarToggleBtn && sidebar) {
+    sidebarToggleBtn.addEventListener('click', () => {
+        document.body.classList.toggle('sidebar-collapsed');
+
+        const isCollapsed = document.body.classList.contains('sidebar-collapsed');
+        sidebarToggleBtn.title = isCollapsed ? 'Показать панель' : 'Скрыть панель';
+
+        // Меняем иконку (опционально)
+        // const icon = sidebarToggleBtn.querySelector('i');
+        // icon.setAttribute('data-lucide', isCollapsed ? 'panel-left-open' : 'panel-left-close');
+        // lucide.createIcons();
+    });
+}
+
+
+    lucide.createIcons();
+</script>
+</body>
+</html>
